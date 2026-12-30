@@ -1,0 +1,38 @@
+# TechStash — Tech Seller Prep & Slack Studio
+
+A local-first web app for gathering used tech prices, prepping EXIF-stripped photos, and generating copy-paste listings formatted for Slack (`#for-sale`), Plain Text, or Markdown — with optional **Google Sheets & Google Drive sync** so you can snap photos on your phone and refine listings on your laptop.
+
+## Features
+
+- **Tech Category Templates**: Tailored specs and accessories for Laptops, Game Systems, Peripherals, Phones/Tablets, Audio/Video, and PC Parts.
+- **Price Gathering & Comps**: One-click pre-filled searches for eBay Sold, Swappa, PriceCharting, r/hardwareswap, and Amazon Used, plus a comp tracker with suggested Slack pricing and eBay fee-equivalent math.
+- **Photo Prep & Collage Studio**: Mobile camera capture (`Take Photo`), drag-and-drop, and `Ctrl+V` clipboard paste; automatic resizing (1600px max) & EXIF/GPS stripping; one-click photo copy to clipboard and multi-photo Slack contact sheet collages.
+- **Live Slack Preview & Multi-Item Bundle Mode**: Preview Slack `mrkdwn` in Detailed, Compact, or Casual styles and generate multi-item "Tech Clearout" posts.
+- **AI Price & Spec Assistant**:
+  - **Antigravity Prompt Bridge**: Copy a pre-filled research prompt into Antigravity (using your Antigravity allotment), then paste the JSON response back to auto-fill specs, comps, and copy.
+  - **Direct Gemini API**: Optional 1-click `gemini-2.5-flash` with Google Search grounding + photo Vision (using a local `.env` `GEMINI_API_KEY` in dev or a browser-saved Google AI Studio key).
+- **Google Sheets + Google Drive Cloud Sync**: Syncs your inventory table to a `TechStash Inventory` Google Sheet and photos to a `TechStash Photos` Drive folder with a 1-tap **Phone Setup Link**.
+
+## Local Development
+
+```bash
+npm install
+npm run dev
+```
+
+## Syncing Between Phone & Laptop (Google Sheets + Drive)
+
+Because TechStash runs as a static app on GitHub Pages with no backend server, it uses browser-side Google OAuth (`drive.file` scope — restricted to files created by this app):
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/apis/dashboard) and create/select a personal project.
+2. Enable **Google Sheets API** and **Google Drive API**.
+3. Configure the **OAuth consent screen** (External) and add your Google email as a **Test user**.
+4. Create an **OAuth 2.0 Client ID → Web application** and add your Authorized JavaScript origins:
+   - `https://paulb896.github.io`
+   - `http://localhost:5173` (for local dev)
+5. In TechStash, click **Cloud Sync**, paste your Client ID, and click **Sign in with Google & Sync**.
+6. Click **Copy Phone Setup Link** and open that link on your phone — tap **Sign in with Google & Sync** and your phone and laptop will share the same Google Sheet and Drive photo folder.
+
+## GitHub Pages Deployment
+
+Pushing to `main` automatically builds and deploys via `.github/workflows/deploy.yml`. Make sure **Settings → Pages → Build and deployment → Source** is set to **GitHub Actions** in your repository settings.

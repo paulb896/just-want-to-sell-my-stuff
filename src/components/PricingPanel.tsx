@@ -1,0 +1,316 @@
+import { useState, type FormEvent } from 'react';
+import {
+  ExternalLink,
+  Plus,
+  Sparkles,
+  Trash2,
+  TrendingDown,
+  DollarSign,
+  Check,
+} from 'lucide-react';
+import { createId } from '../data/templates';
+import type { ListingItem, PriceComp } from '../types';
+import {
+  buildSearchQuery,
+  computePriceStats,
+  ebayEquivalentForNet,
+  formatCurrency,
+  getCompSearchLinks,
+} from '../utils/pricing';
+
+interface PricingPanelProps {
+  item: ListingItem;
+  onChange: (patch: Partial<ListingItem>) => void;
+  onOpenAI: () => void;
+  onToast: (message: string, tone?: 'success' | 'error' | 'info') => void;
+}
+
+const COMP_SOURCES = ['eBay Sold', 'Swappa', 'r/hardwareswap', 'PriceCharting', 'Facebook Marketplace', 'Amazon Used', 'Other'];
+
+export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanelProps) {
+  const [source, setSource] = useState('eBay Sold');
+  const [priceInput, setPriceInput] = useState('');
+  const [conditionInput, setConditionInput] = useState('');
+  const [noteInput, setNoteInput] = useState('');
+
+  const searchLinks = getCompSearchLinks(item);
+  const queryPreview = buildSearchQuery(item);
+  const stats = computePriceStats(item.comps);
+  const ebayNetEq = item.askingPrice ? ebayEquivalentForNet(item.askingPrice) : 0;
+
+  const handleAddComp = (e: FormEvent) => {
+    e.preventDefault();
+    const numericPrice = Number(priceInput.replace(/[^0-9.]/g, ''));
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      onToast('Enter a valid price greater than $0.', 'error');
+      return;
+    }
+
+    const newComp: PriceComp = {
+      id: createId(),
+      source: source.trim() || 'Comp',
+      price: Math.round(numericPrice),
+      condition: conditionInput.trim() || undefined,
+      note: noteInput.trim() || undefined,
+      dateAdded: new Date().toISOString(),
+    };
+
+    onChange({ comps: [...item.comps, newComp] });
+    setPriceInput('');
+    setConditionInput('');
+    setNoteInput('');
+    onToast(`Added ${formatCurrency(newComp.price)} comp from ${newComp.source}`);
+  };
+
+  const removeComp = (id: string) => {
+    onChange({ comps: item.comps.filter((c) => c.id !== id) });
+  };
+
+  const applySuggested = (price: number, label: string) => {
+    onChange({ askingPrice: price });
+    onToast(`Set asking price to ${formatCurrency(price)} (${label})`);
+  };
+
+  return (
+    <div className="panel-stack">
+      {/* Asking Price & MSRP */}
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Your Listing Price</h2>
+            <p className="card-desc">Set your target Slack price and optional original retail price.</p>
+          </div>
+          <button type="button" className="btn btn-ai" onClick={onOpenAI}>
+            <Sparkles size={15} aria-hidden="true" />
+            AI Price &amp; Spec Helper
+          </button>
+        </div>
+
+        <div className="price-inputs-grid">
+          <div className="field">
+            <label htmlFor="asking-price">Asking Price (USD)</label>
+            <div className="input-prefix-wrap">
+              <DollarSign size={15} aria-hidden="true" className="input-prefix-icon" />
+              <input
+                id="asking-price"
+                type="number"
+                min={0}
+                step={1}
+                placeholder="e.g. 450"
+                value={item.askingPrice ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onChange({ askingPrice: val === '' ? null : Math.max(0, Math.round(Number(val))) });
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="msrp-price">Original Retail / MSRP (optional)</label>
+            <div className="input-prefix-wrap">
+              <DollarSign size={15} aria-hidden="true" className="input-prefix-icon" />
+              <input
+                id="msrp-price"
+                type="number"
+                min={0}
+                step={1}
+                placeholder="e.g. 899"
+                value={item.msrpPrice ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onChange({ msrpPrice: val === '' ? null : Math.max(0, Math.round(Number(val))) });
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="field field-checkbox-end">
+            <label className="checkbox-pill">
+              <input
+                type="checkbox"
+                checked={item.obo}
+                onChange={(e) => onChange({ obo: e.target.checked })}
+              />
+              <span>Include &ldquo;OBO&rdquo; (Or Best Offer)</span>
+            </label>
+          </div>
+        </div>
+
+        {item.askingPrice != null && item.askingPrice > 0 && (
+          <div className="net-callout">
+            <TrendingDown size={16} aria-hidden="true" />
+            <span>
+              <strong>Slack Advantage:</strong> Selling for <strong>{formatCurrency(item.askingPrice)}</strong> on Slack
+              nets you roughly the same as selling for <strong>~{formatCurrency(ebayNetEq)}</strong> on eBay
+              (after ~13.25% fees &amp; shipping).
+              {item.msrpPrice && item.msrpPrice > item.askingPrice && (
+                <>
+                  {' '}
+                  That&apos;s{' '}
+                  <strong>{Math.round(((item.msrpPrice - item.askingPrice) / item.msrpPrice) * 100)}% off</strong>{' '}
+                  MSRP.
+                </>
+              )}
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* One-Click Market Comps Search */}
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Gather Market Comps</h2>
+            <p className="card-desc">
+              One-click searches pre-filled for{' '}
+              <strong className="mono-inline">{queryPreview || 'your item'}</strong> — check sold prices, then log 2–3 below.
+            </p>
+          </div>
+        </div>
+
+        <div className="comp-links-grid">
+          {searchLinks.map((link) => (
+            <a
+              key={link.id}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="comp-link-card"
+            >
+              <div className="comp-link-top">
+                <span className="comp-link-name">{link.name}</span>
+                <span className="comp-link-badge">{link.badge}</span>
+              </div>
+              <span className="comp-link-desc">{link.description}</span>
+              <span className="comp-link-action">
+                Search <ExternalLink size={12} aria-hidden="true" />
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Logged Comps & Suggested Price */}
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Price Comps Tracker</h2>
+            <p className="card-desc">Record comparable sold listings to calculate a fair Slack asking price.</p>
+          </div>
+        </div>
+
+        {stats && (
+          <div className="stats-banner">
+            <div className="stat-box">
+              <span className="stat-label">Market Range ({stats.count})</span>
+              <span className="stat-value">
+                {formatCurrency(stats.min)} – {formatCurrency(stats.max)}
+              </span>
+            </div>
+            <div className="stat-box">
+              <span className="stat-label">Median / Avg</span>
+              <span className="stat-value">
+                {formatCurrency(stats.median)} <span className="stat-sub">/ {formatCurrency(stats.avg)}</span>
+              </span>
+            </div>
+            <div className="stat-box stat-box-highlight">
+              <span className="stat-label">Suggested Slack Price (~10% off)</span>
+              <div className="stat-action-row">
+                <span className="stat-value">{formatCurrency(stats.suggestedSlackPrice)}</span>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-primary"
+                  onClick={() => applySuggested(stats.suggestedSlackPrice, 'Suggested Slack')}
+                >
+                  <Check size={12} aria-hidden="true" /> Use
+                </button>
+              </div>
+            </div>
+            <div className="stat-box">
+              <span className="stat-label">Quick Sale (~18% off)</span>
+              <div className="stat-action-row">
+                <span className="stat-value">{formatCurrency(stats.suggestedQuickSale)}</span>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost"
+                  onClick={() => applySuggested(stats.suggestedQuickSale, 'Quick Sale')}
+                >
+                  Use
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <form className="add-comp-form" onSubmit={handleAddComp}>
+          <select
+            aria-label="Comp source"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+          >
+            {COMP_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            aria-label="Comp price in USD"
+            placeholder="Price ($)"
+            min={1}
+            step={1}
+            required
+            value={priceInput}
+            onChange={(e) => setPriceInput(e.target.value)}
+          />
+          <input
+            type="text"
+            aria-label="Comp condition"
+            placeholder="Condition (e.g. Good)"
+            value={conditionInput}
+            onChange={(e) => setConditionInput(e.target.value)}
+          />
+          <input
+            type="text"
+            aria-label="Comp note"
+            placeholder="Note (e.g. w/ box)"
+            value={noteInput}
+            onChange={(e) => setNoteInput(e.target.value)}
+          />
+          <button type="submit" className="btn btn-secondary">
+            <Plus size={15} aria-hidden="true" /> Add Comp
+          </button>
+        </form>
+
+        {item.comps.length === 0 ? (
+          <p className="empty-hint">
+            No comps logged yet. Click a search link above or use the AI Price Helper to pull recent sold prices.
+          </p>
+        ) : (
+          <ul className="comp-list">
+            {item.comps.map((comp) => (
+              <li key={comp.id} className="comp-row">
+                <div className="comp-row-main">
+                  <span className="comp-price">{formatCurrency(comp.price)}</span>
+                  <span className="comp-source-pill">{comp.source}</span>
+                  {comp.condition && <span className="comp-meta">{comp.condition}</span>}
+                  {comp.note && <span className="comp-note">— {comp.note}</span>}
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn-danger"
+                  aria-label={`Remove ${comp.source} comp`}
+                  onClick={() => removeComp(comp.id)}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
