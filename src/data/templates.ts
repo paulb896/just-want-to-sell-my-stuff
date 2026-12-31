@@ -109,6 +109,7 @@ export function createBlankListing(category: TechCategory = 'laptop'): ListingIt
     status: 'draft',
     condition: 'excellent',
     conditionNotes: '',
+    currency: 'CAD',
     askingPrice: null,
     msrpPrice: null,
     obo: true,

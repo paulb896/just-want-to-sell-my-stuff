@@ -55,6 +55,8 @@ export interface SyncConfig {
   lastSyncedAt?: string;
 }
 
+export type CurrencyCode = 'CAD' | 'USD';
+
 export interface ListingItem {
   id: string;
   title: string;
@@ -64,6 +66,7 @@ export interface ListingItem {
   status: ListingStatus;
   condition: ItemCondition;
   conditionNotes: string;
+  currency?: CurrencyCode;
   askingPrice: number | null;
   msrpPrice: number | null;
   obo: boolean;

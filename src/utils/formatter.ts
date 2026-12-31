@@ -26,7 +26,8 @@ export function formatSingleListing(
 ): string {
   const cat = CATEGORY_MAP[item.category];
   const title = item.title.trim() || `${item.brand} ${item.model}`.trim() || 'Untitled Tech Item';
-  const priceStr = item.askingPrice != null ? formatCurrency(item.askingPrice) : '$TBD';
+  const cur = item.currency;
+  const priceStr = item.askingPrice != null ? formatCurrency(item.askingPrice, cur, Boolean(cur)) : '$TBD';
   const oboStr = item.obo && item.askingPrice != null ? ' OBO' : '';
   const msrpStr =
     item.msrpPrice && item.askingPrice && item.msrpPrice > item.askingPrice
@@ -206,7 +207,10 @@ export function formatBundlePost(
     items.forEach((item, idx) => {
       const cat = CATEGORY_MAP[item.category];
       const title = item.title.trim() || 'Untitled Item';
-      const price = item.askingPrice != null ? formatCurrency(item.askingPrice) : '$TBD';
+      const price =
+        item.askingPrice != null
+          ? formatCurrency(item.askingPrice, item.currency, Boolean(item.currency))
+          : '$TBD';
       const obo = item.obo && item.askingPrice != null ? ' OBO' : '';
       const cond = getConditionLabel(item.condition);
       const topSpecs = item.specs

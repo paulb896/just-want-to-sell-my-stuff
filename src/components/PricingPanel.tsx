@@ -97,17 +97,31 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
         <div className="card-head">
           <div>
             <h2 className="card-title">Your Listing Price</h2>
-            <p className="card-desc">Set your target Slack price and optional original retail price.</p>
+            <p className="card-desc">Set your target Slack price, currency, and optional original retail price.</p>
           </div>
-          <button type="button" className="btn btn-ai" onClick={onOpenAI}>
-            <Sparkles size={15} aria-hidden="true" />
-            AI Price &amp; Spec Helper
-          </button>
+          <div className="photo-header-actions">
+            <div className="segmented-mini" role="group" aria-label="Listing currency">
+              {(['CAD', 'USD'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`seg-btn${(item.currency ?? 'CAD') === code ? ' active' : ''}`}
+                  onClick={() => onChange({ currency: code })}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-ai btn-sm" onClick={onOpenAI}>
+              <Sparkles size={14} aria-hidden="true" />
+              AI Price &amp; Spec Helper
+            </button>
+          </div>
         </div>
 
         <div className="price-inputs-grid">
           <div className="field">
-            <label htmlFor="asking-price">Asking Price (USD)</label>
+            <label htmlFor="asking-price">Asking Price ({item.currency ?? 'CAD'})</label>
             <div className="input-prefix-wrap">
               <DollarSign size={15} aria-hidden="true" className="input-prefix-icon" />
               <input
@@ -330,8 +344,8 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
           </select>
           <input
             type="number"
-            aria-label="Comp price in USD"
-            placeholder="Price ($)"
+            aria-label="Comp price"
+            placeholder="Price"
             min={1}
             step={1}
             required
@@ -341,7 +355,7 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
           <input
             type="text"
             aria-label="Comp condition"
-            placeholder="Condition (e.g. Good)"
+            placeholder="Condition"
             value={conditionInput}
             onChange={(e) => setConditionInput(e.target.value)}
           />
@@ -371,14 +385,24 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
                   {comp.condition && <span className="comp-meta">{comp.condition}</span>}
                   {comp.note && <span className="comp-note">— {comp.note}</span>}
                 </div>
-                <button
-                  type="button"
-                  className="icon-btn icon-btn-danger"
-                  aria-label={`Remove ${comp.source} comp`}
-                  onClick={() => removeComp(comp.id)}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
+                <div className="comp-row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    title="Set asking price to match this comp"
+                    onClick={() => applySuggested(comp.price, comp.source)}
+                  >
+                    Match
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-danger"
+                    aria-label={`Remove ${comp.source} comp`}
+                    onClick={() => removeComp(comp.id)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

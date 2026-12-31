@@ -184,6 +184,7 @@ export function AgentChatPanel({
   const [filledPatchRows, setFilledPatchRows] = useState<Record<string, boolean>>({});
   const [recentlyUpdatedKeys, setRecentlyUpdatedKeys] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const detailAudit = useMemo(() => getListingDetailAudit(item), [item]);
@@ -274,8 +275,17 @@ export function AgentChatPanel({
     if (queuedPrompt && queuedPrompt.trim()) {
       setInput(queuedPrompt);
       onClearQueuedPrompt?.();
+      textareaRef.current?.focus();
     }
   }, [queuedPrompt, onClearQueuedPrompt]);
+
+  // Auto-resize composer textarea cleanly up to ~5 lines so pre-filled prompts never clip
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(136, Math.max(44, el.scrollHeight))}px`;
+  }, [input]);
 
   const updateConfig = (patch: Partial<LocalAgentConfig>) => {
     const next = { ...config, ...patch };
@@ -1003,7 +1013,8 @@ export function AgentChatPanel({
           <span>Auto</span>
         </button>
         <textarea
-          rows={2}
+          ref={textareaRef}
+          rows={1}
           aria-label="Message your local AI agent"
           placeholder='e.g. "This is a 2023 MacBook Air 15 M2 16GB/512GB in Midnight, mint condition with box. Fill specs & suggest a Slack price."'
           value={input}

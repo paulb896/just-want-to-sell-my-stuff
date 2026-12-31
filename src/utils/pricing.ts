@@ -227,11 +227,16 @@ export function ebayEquivalentForNet(slackPrice: number): number {
   return Math.round((slackPrice + shippingEstimate) / (1 - 0.1325));
 }
 
-export function formatCurrency(amount: number | null | undefined): string {
+export function formatCurrency(
+  amount: number | null | undefined,
+  currency?: 'CAD' | 'USD',
+  showCode = false
+): string {
   if (amount == null || !Number.isFinite(amount)) return 'TBD';
-  return new Intl.NumberFormat('en-US', {
+  const formatted = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
   }).format(amount);
+  return showCode && currency ? `${formatted} ${currency}` : formatted;
 }

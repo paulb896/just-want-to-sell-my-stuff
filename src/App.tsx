@@ -71,6 +71,17 @@ function getEffectiveScheme(): 'light' | 'dark' {
   return getSystemScheme();
 }
 
+const CHAT_STORAGE_KEY = 'techstash-agent-chat-v1';
+
+function loadSavedChats(): Record<string, ChatMessage[]> {
+  try {
+    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, ChatMessage[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function App() {
   const [items, setItems] = useState<ListingItem[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -78,7 +89,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<EditorTab>('details');
   const [mobilePane, setMobilePane] = useState<MobilePane>('editor');
   const [searchQuery, setSearchQuery] = useState('');
-  const [chatByItem, setChatByItem] = useState<Record<string, ChatMessage[]>>({});
+  const [chatByItem, setChatByItem] = useState<Record<string, ChatMessage[]>>(() => loadSavedChats());
   const [statusFilter, setStatusFilter] = useState<'all' | ListingStatus>('all');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -92,6 +103,7 @@ export function App() {
   const [deleteTarget, setDeleteTarget] = useState<ListingItem | null>(null);
   const [renderedScheme, setRenderedScheme] = useState<'light' | 'dark'>(() => getEffectiveScheme());
   const importInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const pushToast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
     const id = createId();
@@ -167,6 +179,33 @@ export function App() {
     }, 220);
     return () => window.clearTimeout(timer);
   }, [items, loaded]);
+
+  // Persist AI chat conversations locally (capped at 30 messages per listing)
+  useEffect(() => {
+    try {
+      const trimmed: Record<string, ChatMessage[]> = {};
+      for (const [id, msgs] of Object.entries(chatByItem)) {
+        if (msgs.length > 0) trimmed[id] = msgs.slice(-30);
+      }
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(trimmed));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [chatByItem]);
+
+  // Global Cmd/Ctrl + K shortcut to focus inventory search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setMobilePane('inventory');
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Sync color scheme across tabs and OS changes
   useEffect(() => {
@@ -563,9 +602,10 @@ export function App() {
             <div className="search-wrap">
               <Search size={14} aria-hidden="true" className="search-icon" />
               <input
+                ref={searchInputRef}
                 type="search"
-                aria-label="Filter items"
-                placeholder="Search laptops, consoles…"
+                aria-label="Filter items (Ctrl+K or Cmd+K)"
+                placeholder="Search stash… (⌘K)"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -601,7 +641,7 @@ export function App() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      className={`inventory-card${isSelected ? ' selected' : ''}`}
+                      className={`inventory-card${isSelected ? ' selected' : ''}${item.status === 'sold' ? ' is-sold' : ''}`}
                       onClick={() => {
                         setSelectedId(item.id);
                         setMobilePane('editor');
@@ -662,9 +702,21 @@ export function App() {
                       <h1 className="hero-title">
                         {selectedItem.title.trim() || 'Untitled Tech Item'}
                       </h1>
-                      <span className={`status-dot status-${selectedItem.status}`}>
-                        {selectedItem.status}
-                      </span>
+                      <select
+                        aria-label="Quick change listing status"
+                        className={`hero-status-select status-${selectedItem.status}`}
+                        value={selectedItem.status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as ListingStatus;
+                          updateSelected({ status: nextStatus });
+                          pushToast(`Status updated to ${nextStatus}`, 'info');
+                        }}
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="ready">Ready</option>
+                        <option value="posted">Posted</option>
+                        <option value="sold">Sold</option>
+                      </select>
                     </div>
                     <div className="hero-sub-row">
                       <span>{CATEGORY_MAP[selectedItem.category].label}</span>
@@ -681,6 +733,9 @@ export function App() {
                 <div className="hero-price-box">
                   <div className="hero-price-main">
                     <span className="hero-price-val">{formatCurrency(selectedItem.askingPrice)}</span>
+                    {selectedItem.askingPrice != null && selectedItem.currency && (
+                      <span className="hero-obo-tag">{selectedItem.currency}</span>
+                    )}
                     {selectedItem.obo && selectedItem.askingPrice != null && (
                       <span className="hero-obo-tag">OBO</span>
                     )}
@@ -881,7 +936,13 @@ export function App() {
         </main>
 
         {/* Right Pane: Live Slack Preview & One-Click Copy */}
-        {selectedItem && <SlackPreviewPanel item={selectedItem} onToast={pushToast} />}
+        {selectedItem && (
+          <SlackPreviewPanel
+            item={selectedItem}
+            onStatusChange={(status) => updateSelected({ status })}
+            onToast={pushToast}
+          />
+        )}
       </div>
 
       {/* Mobile Bottom Navigation */}

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Check, ClipboardCopy, Code2, Eye, Image as ImageIcon, Hash } from 'lucide-react';
-import type { ExportFormat, ListingItem, SlackStyle } from '../types';
+import { Check, CheckCheck, ClipboardCopy, Code2, Eye, Image as ImageIcon, Hash, Send } from 'lucide-react';
+import type { ExportFormat, ListingItem, ListingStatus, SlackStyle } from '../types';
 import { formatSingleListing } from '../utils/formatter';
 import { copyImageToClipboard } from '../utils/images';
 
 interface SlackPreviewPanelProps {
   item: ListingItem;
+  onStatusChange: (status: ListingStatus) => void;
   onToast: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
@@ -42,7 +43,7 @@ function renderSlackInline(line: string): ReactNode[] {
   return nodes;
 }
 
-export function SlackPreviewPanel({ item, onToast }: SlackPreviewPanelProps) {
+export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPreviewPanelProps) {
   const [format, setFormat] = useState<ExportFormat>('slack');
   const [slackStyle, setSlackStyle] = useState<SlackStyle>('detailed');
   const [showRaw, setShowRaw] = useState(false);
@@ -196,34 +197,66 @@ export function SlackPreviewPanel({ item, onToast }: SlackPreviewPanelProps) {
         )}
       </div>
 
-      <div className="preview-footer">
-        <button type="button" className="btn btn-primary btn-copy-main" onClick={handleCopyText}>
-          {justCopied ? (
-            <>
-              <Check size={16} aria-hidden="true" /> Copied!
-            </>
-          ) : (
-            <>
-              <ClipboardCopy size={16} aria-hidden="true" />
-              {format === 'slack'
-                ? 'Copy for Slack'
-                : format === 'markdown'
-                  ? 'Copy Markdown'
-                  : 'Copy Plain Text'}
-            </>
+      <div className="preview-footer-wrap">
+        <div className="preview-meta-bar">
+          <span className="preview-char-count">
+            {formattedText.length} chars • {item.images.length} photo{item.images.length === 1 ? '' : 's'}
+          </span>
+          {(item.status === 'draft' || item.status === 'ready') && (
+            <button
+              type="button"
+              className="btn-link-toggle"
+              onClick={() => {
+                onStatusChange('posted');
+                onToast('Marked as Posted on Slack!');
+              }}
+            >
+              <Send size={12} aria-hidden="true" /> Mark Posted
+            </button>
           )}
-        </button>
+          {item.status === 'posted' && (
+            <button
+              type="button"
+              className="btn-link-toggle preview-sold-btn"
+              onClick={() => {
+                onStatusChange('sold');
+                onToast('Nice! Marked item as Sold.');
+              }}
+            >
+              <CheckCheck size={13} aria-hidden="true" /> Mark Sold
+            </button>
+          )}
+        </div>
 
-        {item.images.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleCopyCover}
-            title="Copy the cover photo to clipboard so you can paste it right after the text"
-          >
-            <ImageIcon size={15} aria-hidden="true" /> Copy Cover
+        <div className="preview-footer">
+          <button type="button" className="btn btn-primary btn-copy-main" onClick={handleCopyText}>
+            {justCopied ? (
+              <>
+                <Check size={16} aria-hidden="true" /> Copied!
+              </>
+            ) : (
+              <>
+                <ClipboardCopy size={16} aria-hidden="true" />
+                {format === 'slack'
+                  ? 'Copy for Slack'
+                  : format === 'markdown'
+                    ? 'Copy Markdown'
+                    : 'Copy Plain Text'}
+              </>
+            )}
           </button>
-        )}
+
+          {item.images.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleCopyCover}
+              title="Copy the cover photo to clipboard so you can paste it right after the text"
+            >
+              <ImageIcon size={15} aria-hidden="true" /> Copy Cover
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );
