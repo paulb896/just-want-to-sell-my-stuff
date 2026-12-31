@@ -13,12 +13,22 @@ A local-first web app for gathering used tech prices, prepping EXIF-stripped pho
   - **Direct Gemini API**: Optional 1-click `gemini-2.5-flash` with Google Search grounding + photo Vision (using a local `.env` `GEMINI_API_KEY` in dev or a browser-saved Google AI Studio key).
 - **Google Sheets + Google Drive Cloud Sync**: Syncs your inventory table to a `TechStash Inventory` Google Sheet and photos to a `TechStash Photos` Drive folder with a 1-tap **Phone Setup Link**.
 
-## Local Development
+## Local Development & Local AI Agent Chat
 
 ```bash
 npm install
 npm run dev
 ```
+
+The built-in **AI Agent** tab automatically detects local **Ollama** models (`http://127.0.0.1:11434`) when running `npm run dev`, or connects to any OpenAI-compatible local server (LM Studio, Jan, vLLM) or Gemini API.
+
+To connect the hosted **GitHub Pages** site to your laptop's local Ollama or `.env` `GEMINI_API_KEY`, run the zero-dependency local bridge:
+
+```bash
+npm run agent
+```
+
+Then choose **Local Agent Bridge** in the AI Agent settings (`http://127.0.0.1:8787`).
 
 ## Syncing Between Phone & Laptop (Google Sheets + Drive)
 

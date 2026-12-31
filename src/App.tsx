@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  MessageSquare,
   Moon,
   Package,
   Plus,
@@ -23,6 +24,7 @@ import {
   TrendingUp,
   Upload,
 } from 'lucide-react';
+import { AgentChatPanel } from './components/AgentChatPanel';
 import { AIResearchModal } from './components/AIResearchModal';
 import { BundleModal } from './components/BundleModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
@@ -39,6 +41,7 @@ import {
   createSampleListings,
 } from './data/templates';
 import type { AIResearchResult, ListingItem, ListingStatus, SyncConfig } from './types';
+import type { ChatMessage, ListingPatch } from './utils/localAgent';
 import {
   absorbSyncConfigFromUrl,
   isSignedIn,
@@ -53,7 +56,7 @@ import {
   saveAllListings,
 } from './utils/storage';
 
-type EditorTab = 'details' | 'pricing' | 'photos';
+type EditorTab = 'details' | 'pricing' | 'photos' | 'chat';
 type MobilePane = 'inventory' | 'editor' | 'preview';
 
 function getSystemScheme(): 'light' | 'dark' {
@@ -73,6 +76,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<EditorTab>('details');
   const [mobilePane, setMobilePane] = useState<MobilePane>('editor');
   const [searchQuery, setSearchQuery] = useState('');
+  const [chatByItem, setChatByItem] = useState<Record<string, ChatMessage[]>>({});
   const [statusFilter, setStatusFilter] = useState<'all' | ListingStatus>('all');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -305,6 +309,60 @@ export function App() {
     pushToast(`Deleted "${deleteTarget.title || 'Untitled Item'}"`, 'info');
     setDeleteTarget(null);
   };
+
+  const handleApplyAgentPatch = useCallback(
+    (patch: ListingPatch) => {
+      if (!selectedItem) return;
+      const next: Partial<ListingItem> = {};
+      if (patch.title) next.title = patch.title;
+      if (patch.brand) next.brand = patch.brand;
+      if (patch.model) next.model = patch.model;
+      if (patch.category) next.category = patch.category;
+      if (patch.condition) next.condition = patch.condition;
+      if (patch.conditionNotes !== undefined) next.conditionNotes = patch.conditionNotes;
+      if (patch.askingPrice) next.askingPrice = patch.askingPrice;
+      if (patch.msrpPrice) next.msrpPrice = patch.msrpPrice;
+      if (typeof patch.obo === 'boolean') next.obo = patch.obo;
+      if (patch.description) next.description = patch.description;
+      if (patch.location) next.location = patch.location;
+      if (patch.pickupOrShip) next.pickupOrShip = patch.pickupOrShip;
+      if (patch.includes && patch.includes.length > 0) {
+        next.includes = Array.from(new Set([...selectedItem.includes, ...patch.includes]));
+      }
+      if (patch.specs && patch.specs.length > 0) {
+        // Merge updated specs by label (case-insensitive), appending any new ones
+        const mergedSpecs = [...selectedItem.specs];
+        for (const incoming of patch.specs) {
+          const idx = mergedSpecs.findIndex(
+            (s) => s.label.trim().toLowerCase() === incoming.label.trim().toLowerCase()
+          );
+          if (idx >= 0) {
+            mergedSpecs[idx] = { ...mergedSpecs[idx], value: incoming.value };
+          } else {
+            mergedSpecs.push({ id: createId(), label: incoming.label, value: incoming.value });
+          }
+        }
+        next.specs = mergedSpecs;
+      }
+      if (patch.comps && patch.comps.length > 0) {
+        const now = new Date().toISOString();
+        next.comps = [
+          ...selectedItem.comps,
+          ...patch.comps.map((c) => ({
+            id: createId(),
+            source: c.source,
+            price: c.price,
+            condition: c.condition,
+            note: c.note,
+            dateAdded: now,
+          })),
+        ];
+      }
+      updateSelected(next);
+      pushToast('Applied agent updates to listing!');
+    },
+    [pushToast, selectedItem, updateSelected]
+  );
 
   const handleApplyAI = (res: AIResearchResult) => {
     if (!selectedItem) return;
@@ -712,6 +770,19 @@ export function App() {
                       <span className="tab-count">{selectedItem.images.length}</span>
                     )}
                   </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'chat'}
+                    className={`editor-tab editor-tab-ai${activeTab === 'chat' ? ' active' : ''}`}
+                    onClick={() => setActiveTab('chat')}
+                  >
+                    <MessageSquare size={15} aria-hidden="true" />
+                    AI Agent
+                    {(chatByItem[selectedItem.id]?.length ?? 0) > 0 && (
+                      <span className="tab-count">{chatByItem[selectedItem.id].length}</span>
+                    )}
+                  </button>
                 </div>
 
                 <div className="editor-item-actions">
@@ -765,6 +836,17 @@ export function App() {
                   <ImagesPanel
                     item={selectedItem}
                     onChange={updateSelected}
+                    onToast={pushToast}
+                  />
+                )}
+                {activeTab === 'chat' && (
+                  <AgentChatPanel
+                    item={selectedItem}
+                    messages={chatByItem[selectedItem.id] ?? []}
+                    onMessagesChange={(next) =>
+                      setChatByItem((prev) => ({ ...prev, [selectedItem.id]: next }))
+                    }
+                    onApplyPatch={handleApplyAgentPatch}
                     onToast={pushToast}
                   />
                 )}

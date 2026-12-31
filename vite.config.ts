@@ -11,13 +11,61 @@ export default defineConfig(({ mode }) => {
       {
         name: 'local-ai-proxy',
         configureServer(server) {
-          server.middlewares.use('/api/ai/status', (_req, res) => {
+          const ollamaHost = env.OLLAMA_HOST || process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
+
+          server.middlewares.use('/api/ai/status', async (_req, res) => {
+            let ollamaRunning = false;
+            let ollamaModels: string[] = [];
+            try {
+              const r = await fetch(`${ollamaHost}/api/tags`, { signal: AbortSignal.timeout(1500) });
+              if (r.ok) {
+                const data = (await r.json()) as { models?: Array<{ name: string }> };
+                ollamaRunning = true;
+                ollamaModels = Array.isArray(data.models) ? data.models.map((m) => m.name) : [];
+              }
+            } catch {
+              // Ollama not running locally
+            }
             res.setHeader('Content-Type', 'application/json');
             res.end(
               JSON.stringify({
                 hasServerGeminiKey: Boolean(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY),
+                ollamaRunning,
+                ollamaModels,
               })
             );
+          });
+
+          server.middlewares.use('/api/local/ollama/chat', async (req, res) => {
+            if (req.method !== 'POST') {
+              res.statusCode = 405;
+              res.end('Method Not Allowed');
+              return;
+            }
+            try {
+              const chunks: Buffer[] = [];
+              for await (const chunk of req) {
+                chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+              }
+              const body = Buffer.concat(chunks).toString('utf-8');
+              const upstream = await fetch(`${ollamaHost}/api/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body,
+              });
+              const text = await upstream.text();
+              res.statusCode = upstream.status;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(text);
+            } catch (err) {
+              res.statusCode = 502;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(
+                JSON.stringify({
+                  error: err instanceof Error ? err.message : 'Could not reach local Ollama server',
+                })
+              );
+            }
           });
 
           server.middlewares.use('/api/ai/gemini', async (req, res) => {

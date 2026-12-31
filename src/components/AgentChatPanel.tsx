@@ -1,0 +1,579 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  Bot,
+  Check,
+  Cpu,
+  Loader2,
+  RefreshCw,
+  Send,
+  Settings2,
+  Sparkles,
+  Trash2,
+  User,
+  Wand2,
+} from 'lucide-react';
+import { createId } from '../data/templates';
+import type { ListingItem } from '../types';
+import {
+  detectLocalSetup,
+  loadAgentConfig,
+  parseAgentReply,
+  saveAgentConfig,
+  sendAgentChat,
+  type AgentBackend,
+  type ChatMessage,
+  type ListingPatch,
+  type LocalAgentConfig,
+  type LocalSetupStatus,
+} from '../utils/localAgent';
+import { formatCurrency } from '../utils/pricing';
+
+interface AgentChatPanelProps {
+  item: ListingItem;
+  messages: ChatMessage[];
+  onMessagesChange: (next: ChatMessage[]) => void;
+  onApplyPatch: (patch: ListingPatch) => void;
+  onToast: (message: string, tone?: 'success' | 'error' | 'info') => void;
+}
+
+const QUICK_PROMPTS = [
+  {
+    label: 'Fill missing specs',
+    text: 'Look at my current listing and fill in any missing standard tech specs and accessories for this model.',
+  },
+  {
+    label: 'Suggest Slack price',
+    text: 'Estimate current used market comps and suggest a fair Slack asking price (with OBO) for coworkers.',
+  },
+  {
+    label: 'Polish Slack blurb',
+    text: 'Rewrite the description so it sounds friendly, honest, and punchy for a company #for-sale Slack channel.',
+  },
+  {
+    label: 'Interview me',
+    text: 'Ask me 3 quick questions about this item so we can fill out every detail needed to sell it fast.',
+  },
+];
+
+function summarizePatch(patch: ListingPatch): Array<{ label: string; value: string }> {
+  const rows: Array<{ label: string; value: string }> = [];
+  if (patch.title) rows.push({ label: 'Title', value: patch.title });
+  if (patch.brand || patch.model) {
+    rows.push({ label: 'Brand / Model', value: [patch.brand, patch.model].filter(Boolean).join(' ') });
+  }
+  if (patch.askingPrice) {
+    rows.push({
+      label: 'Asking Price',
+      value: `${formatCurrency(patch.askingPrice)}${patch.obo ? ' OBO' : ''}`,
+    });
+  }
+  if (patch.msrpPrice) rows.push({ label: 'MSRP', value: formatCurrency(patch.msrpPrice) });
+  if (patch.condition) rows.push({ label: 'Condition', value: patch.condition });
+  if (patch.conditionNotes) rows.push({ label: 'Condition Notes', value: patch.conditionNotes });
+  if (patch.description) rows.push({ label: 'Description', value: patch.description });
+  if (patch.specs && patch.specs.length > 0) {
+    rows.push({
+      label: `Specs (${patch.specs.length})`,
+      value: patch.specs.map((s) => `${s.label}: ${s.value}`).join(' • '),
+    });
+  }
+  if (patch.includes && patch.includes.length > 0) {
+    rows.push({ label: 'Includes', value: patch.includes.join(', ') });
+  }
+  if (patch.comps && patch.comps.length > 0) {
+    rows.push({
+      label: `Price Comps (${patch.comps.length})`,
+      value: patch.comps.map((c) => `${c.source} ${formatCurrency(c.price)}`).join(' • '),
+    });
+  }
+  return rows;
+}
+
+export function AgentChatPanel({
+  item,
+  messages,
+  onMessagesChange,
+  onApplyPatch,
+  onToast,
+}: AgentChatPanelProps) {
+  const [config, setConfig] = useState<LocalAgentConfig>(() => loadAgentConfig());
+  const [setupStatus, setSetupStatus] = useState<LocalSetupStatus>({
+    devProxyAvailable: false,
+    devOllamaRunning: false,
+    devOllamaModels: [],
+    devHasGeminiKey: false,
+    bridgeRunning: false,
+    bridgeOllamaRunning: false,
+    bridgeModels: [],
+    bridgeHasGeminiKey: false,
+    directOllamaRunning: false,
+    directOllamaModels: [],
+  });
+  const [checking, setChecking] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const availableOllamaModels = useMemo(() => {
+    const merged = [
+      ...setupStatus.devOllamaModels,
+      ...setupStatus.bridgeModels,
+      ...setupStatus.directOllamaModels,
+    ].filter((m) => !m.includes('embed'));
+    return Array.from(new Set(merged));
+  }, [setupStatus]);
+
+  const refreshConnection = async (bridgeUrl = config.bridgeUrl) => {
+    setChecking(true);
+    const detected = await detectLocalSetup(bridgeUrl);
+    setSetupStatus(detected);
+
+    // Smartly pick an installed chat model if current model isn't in the discovered list
+    const models = [
+      ...detected.devOllamaModels,
+      ...detected.bridgeModels,
+      ...detected.directOllamaModels,
+    ].filter((m) => !m.includes('embed'));
+
+    if (models.length > 0 && config.backend === 'local-ollama' && !models.includes(config.model)) {
+      const preferred =
+        models.find((m) => m.startsWith('llama3.2:latest')) ||
+        models.find((m) => m.startsWith('llama3.1')) ||
+        models[0];
+      const next = { ...config, model: preferred };
+      setConfig(next);
+      saveAgentConfig(next);
+    }
+
+    // If running statically (GitHub Pages) and bridge is up, prefer bridge automatically
+    if (!detected.devProxyAvailable && detected.bridgeRunning && config.backend === 'local-ollama') {
+      const next: LocalAgentConfig = { ...config, backend: 'local-bridge' };
+      setConfig(next);
+      saveAgentConfig(next);
+    }
+
+    setChecking(false);
+  };
+
+  useEffect(() => {
+    void refreshConnection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, sending]);
+
+  const updateConfig = (patch: Partial<LocalAgentConfig>) => {
+    const next = { ...config, ...patch };
+    setConfig(next);
+    saveAgentConfig(next);
+  };
+
+  const connectionSummary = useMemo(() => {
+    if (checking) return { online: false, label: 'Detecting local AI…' };
+    if (config.backend === 'local-ollama') {
+      if (setupStatus.devOllamaRunning) {
+        return { online: true, label: `Local Ollama (${config.model})` };
+      }
+      if (setupStatus.bridgeRunning && setupStatus.bridgeOllamaRunning) {
+        return { online: true, label: `Local Bridge → Ollama (${config.model})` };
+      }
+      if (setupStatus.directOllamaRunning) {
+        return { online: true, label: `Direct Ollama (${config.model})` };
+      }
+      return { online: false, label: 'Local Ollama not detected — run npm run agent or start Ollama' };
+    }
+    if (config.backend === 'local-bridge') {
+      return setupStatus.bridgeRunning
+        ? { online: true, label: `Local Bridge (${config.model})` }
+        : { online: false, label: `Bridge offline at ${config.bridgeUrl} — run npm run agent` };
+    }
+    if (config.backend === 'openai-compat') {
+      return { online: true, label: `OpenAI-Compatible (${config.model || 'local-model'})` };
+    }
+    return { online: true, label: `Gemini API (${config.model.startsWith('gemini') ? config.model : 'gemini-2.5-flash'})` };
+  }, [checking, config, setupStatus]);
+
+  const handleSend = async (promptOverride?: string) => {
+    const text = (promptOverride ?? input).trim();
+    if (!text || sending) return;
+
+    setError(null);
+    if (!promptOverride) setInput('');
+
+    const userMsg: ChatMessage = {
+      id: createId(),
+      role: 'user',
+      content: text,
+      timestamp: new Date().toISOString(),
+    };
+
+    const nextHistory = [...messages, userMsg];
+    onMessagesChange(nextHistory);
+    setSending(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const { reply, modelUsed } = await sendAgentChat(
+        item,
+        messages,
+        text,
+        config,
+        setupStatus,
+        controller.signal
+      );
+      const parsed = parseAgentReply(reply);
+
+      const autoApplied = Boolean(parsed.patch && config.autoApply);
+      if (autoApplied && parsed.patch) {
+        onApplyPatch(parsed.patch);
+      }
+
+      const assistantMsg: ChatMessage = {
+        id: createId(),
+        role: 'assistant',
+        content: parsed.displayText,
+        reasoning: parsed.reasoning,
+        patch: parsed.patch,
+        patchApplied: autoApplied,
+        modelUsed,
+        timestamp: new Date().toISOString(),
+      };
+
+      onMessagesChange([...nextHistory, assistantMsg]);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        onToast('Cancelled agent request', 'info');
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not reach your local AI setup. Check connection settings.'
+        );
+      }
+    } finally {
+      abortRef.current = null;
+      setSending(false);
+    }
+  };
+
+  const handleApplyMessagePatch = (msgId: string, patch: ListingPatch) => {
+    onApplyPatch(patch);
+    onMessagesChange(
+      messages.map((m) => (m.id === msgId ? { ...m, patchApplied: true } : m))
+    );
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void handleSend();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
+    }
+  };
+
+  return (
+    <div className="agent-chat-shell">
+      {/* Connection Bar */}
+      <div className="agent-conn-bar">
+        <div className="agent-conn-status">
+          <span className={`conn-dot${connectionSummary.online ? ' online' : ''}`} aria-hidden="true" />
+          <Cpu size={14} aria-hidden="true" className="conn-icon" />
+          <span className="conn-label">{connectionSummary.label}</span>
+        </div>
+
+        <div className="agent-conn-controls">
+          {availableOllamaModels.length > 0 &&
+            (config.backend === 'local-ollama' || config.backend === 'local-bridge') && (
+              <select
+                aria-label="Local model"
+                className="agent-model-select"
+                value={config.model}
+                onChange={(e) => updateConfig({ model: e.target.value })}
+              >
+                {availableOllamaModels.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+                {(setupStatus.bridgeHasGeminiKey || setupStatus.devHasGeminiKey) && (
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (via local .env)</option>
+                )}
+              </select>
+            )}
+
+          <button
+            type="button"
+            className="icon-btn"
+            title="Re-detect local AI setup"
+            aria-label="Re-detect local AI setup"
+            onClick={() => void refreshConnection()}
+          >
+            <RefreshCw size={14} className={checking ? 'spin' : undefined} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className={`icon-btn${showSettings ? ' active-icon-btn' : ''}`}
+            title="Local AI connection settings"
+            aria-label="Local AI connection settings"
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings((v) => !v)}
+          >
+            <Settings2 size={14} aria-hidden="true" />
+          </button>
+
+          {messages.length > 0 && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-danger"
+              title="Clear chat history for this item"
+              aria-label="Clear chat history"
+              onClick={() => {
+                onMessagesChange([]);
+                onToast('Cleared chat history for this listing', 'info');
+              }}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Expandable Local Connection Settings */}
+      {showSettings && (
+        <div className="agent-settings-drawer">
+          <div className="form-grid-2">
+            <div className="field">
+              <label htmlFor="agent-backend">Local AI Backend</label>
+              <select
+                id="agent-backend"
+                value={config.backend}
+                onChange={(e) => {
+                  const backend = e.target.value as AgentBackend;
+                  const nextModel =
+                    backend === 'gemini'
+                      ? 'gemini-2.5-flash'
+                      : availableOllamaModels[0] || config.model;
+                  updateConfig({ backend, model: nextModel });
+                }}
+              >
+                <option value="local-ollama">Local Ollama (auto-detected)</option>
+                <option value="local-bridge">Local Agent Bridge (npm run agent)</option>
+                <option value="openai-compat">OpenAI-Compatible (LM Studio / Jan / vLLM)</option>
+                <option value="gemini">Direct Gemini API (with Search)</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="agent-model-input">Model Name</label>
+              <input
+                id="agent-model-input"
+                type="text"
+                value={config.model}
+                onChange={(e) => updateConfig({ model: e.target.value })}
+                placeholder="e.g. llama3.2:latest, deepseek-r1:7b"
+              />
+            </div>
+
+            {config.backend === 'local-bridge' && (
+              <div className="field span-2">
+                <label htmlFor="agent-bridge-url">Local Bridge URL</label>
+                <input
+                  id="agent-bridge-url"
+                  type="url"
+                  value={config.bridgeUrl}
+                  onChange={(e) => updateConfig({ bridgeUrl: e.target.value })}
+                  placeholder="http://127.0.0.1:8787"
+                />
+                <span className="hint">
+                  Run <code>npm run agent</code> on your laptop so even GitHub Pages can chat with your local Ollama or{' '}
+                  <code>.env</code> Gemini key.
+                </span>
+              </div>
+            )}
+
+            {config.backend === 'openai-compat' && (
+              <>
+                <div className="field">
+                  <label htmlFor="agent-openai-url">Base URL</label>
+                  <input
+                    id="agent-openai-url"
+                    type="url"
+                    value={config.openaiBaseUrl}
+                    onChange={(e) => updateConfig({ openaiBaseUrl: e.target.value })}
+                    placeholder="http://127.0.0.1:1234/v1"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="agent-openai-key">API Key (optional)</label>
+                  <input
+                    id="agent-openai-key"
+                    type="password"
+                    value={config.openaiApiKey}
+                    onChange={(e) => updateConfig({ openaiApiKey: e.target.value })}
+                    placeholder="lm-studio or blank"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+
+          <label className="checkbox-pill">
+            <input
+              type="checkbox"
+              checked={config.autoApply}
+              onChange={(e) => updateConfig({ autoApply: e.target.checked })}
+            />
+            <span>Auto-apply proposed listing edits immediately (skip confirmation click)</span>
+          </label>
+        </div>
+      )}
+
+      {/* Messages Feed */}
+      <div className="agent-messages">
+        {messages.length === 0 ? (
+          <div className="agent-empty-state">
+            <div className="agent-empty-icon" aria-hidden="true">
+              <Sparkles size={22} />
+            </div>
+            <h3>Chat with your local AI agent</h3>
+            <p>
+              Describe what you&apos;re selling in plain English—your local agent will ask follow-ups, fill in specs,
+              suggest Slack pricing, and polish your listing live.
+            </p>
+            <div className="quick-prompt-grid">
+              {QUICK_PROMPTS.map((qp) => (
+                <button
+                  key={qp.label}
+                  type="button"
+                  className="quick-prompt-chip"
+                  disabled={sending}
+                  onClick={() => void handleSend(qp.text)}
+                >
+                  <Wand2 size={13} aria-hidden="true" />
+                  {qp.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg) => {
+            const patchRows = msg.patch ? summarizePatch(msg.patch) : [];
+            return (
+              <div key={msg.id} className={`chat-bubble-row chat-${msg.role}`}>
+                <div className="chat-avatar" aria-hidden="true">
+                  {msg.role === 'user' ? <User size={15} /> : <Bot size={15} />}
+                </div>
+                <div className="chat-bubble-col">
+                  <div className="chat-bubble">
+                    {msg.reasoning && (
+                      <details className="chat-thinking">
+                        <summary>Model reasoning</summary>
+                        <p>{msg.reasoning}</p>
+                      </details>
+                    )}
+                    <div className="chat-text">{msg.content}</div>
+
+                    {msg.patch && patchRows.length > 0 && (
+                      <div className="chat-patch-card">
+                        <div className="chat-patch-head">
+                          <span>
+                            <Sparkles size={13} aria-hidden="true" /> Proposed Listing Updates
+                          </span>
+                          {msg.patchApplied ? (
+                            <span className="patch-applied-pill">
+                              <Check size={12} aria-hidden="true" /> Applied
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-primary"
+                              onClick={() => handleApplyMessagePatch(msg.id, msg.patch!)}
+                            >
+                              <Check size={12} aria-hidden="true" /> Apply to Listing
+                            </button>
+                          )}
+                        </div>
+                        <ul className="chat-patch-list">
+                          {patchRows.map((row) => (
+                            <li key={row.label}>
+                              <strong>{row.label}:</strong> <span>{row.value}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                  {msg.modelUsed && <span className="chat-meta">{msg.modelUsed}</span>}
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {sending && (
+          <div className="chat-bubble-row chat-assistant">
+            <div className="chat-avatar" aria-hidden="true">
+              <Bot size={15} />
+            </div>
+            <div className="chat-bubble chat-bubble-loading">
+              <Loader2 size={14} className="spin" aria-hidden="true" />
+              <span>Thinking with {config.model}…</span>
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost"
+                onClick={() => abortRef.current?.abort()}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="error-banner">
+            {error}{' '}
+            {!connectionSummary.online && (
+              <span>
+                — Tip: start Ollama locally or run <code>npm run agent</code> in your terminal.
+              </span>
+            )}
+          </div>
+        )}
+
+        <div ref={scrollEndRef} />
+      </div>
+
+      {/* Composer */}
+      <form className="agent-composer" onSubmit={handleSubmit}>
+        <textarea
+          rows={2}
+          aria-label="Message your local AI agent"
+          placeholder='e.g. "This is a 2023 MacBook Air 15 M2 16GB/512GB in Midnight, mint condition with box. Fill specs & suggest a Slack price."'
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={sending}
+        />
+        <button
+          type="submit"
+          className="btn btn-primary agent-send-btn"
+          disabled={sending || !input.trim()}
+          aria-label="Send message"
+        >
+          {sending ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
+        </button>
+      </form>
+    </div>
+  );
+}
