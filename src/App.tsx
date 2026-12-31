@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  Mail,
   MessageSquare,
   Moon,
   Package,
@@ -32,6 +33,7 @@ import { DetailsPanel } from './components/DetailsPanel';
 import { ImagesPanel } from './components/ImagesPanel';
 import { ModalDialog } from './components/ModalDialog';
 import { PricingPanel } from './components/PricingPanel';
+import { ReceiptSearchModal } from './components/ReceiptSearchModal';
 import { SlackPreviewPanel } from './components/SlackPreviewPanel';
 import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import {
@@ -82,6 +84,8 @@ export function App() {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [bundleModalOpen, setBundleModalOpen] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [queuedChatPrompt, setQueuedChatPrompt] = useState<string | null>(null);
   const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => absorbSyncConfigFromUrl().config);
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState('');
@@ -789,6 +793,15 @@ export function App() {
                   <button
                     type="button"
                     className="icon-btn"
+                    title="Find Gmail Receipt & Extract Specs"
+                    aria-label="Search Gmail receipts to extract product specs"
+                    onClick={() => setReceiptModalOpen(true)}
+                  >
+                    <Mail size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
                     title="AI Price & Spec Helper"
                     aria-label="Open AI Price and Spec Helper"
                     onClick={() => setAiModalOpen(true)}
@@ -822,6 +835,7 @@ export function App() {
                     item={selectedItem}
                     onChange={updateSelected}
                     onOpenAI={() => setAiModalOpen(true)}
+                    onOpenReceipts={() => setReceiptModalOpen(true)}
                   />
                 )}
                 {activeTab === 'pricing' && (
@@ -847,6 +861,9 @@ export function App() {
                       setChatByItem((prev) => ({ ...prev, [selectedItem.id]: next }))
                     }
                     onApplyPatch={handleApplyAgentPatch}
+                    onOpenReceipts={() => setReceiptModalOpen(true)}
+                    queuedPrompt={queuedChatPrompt}
+                    onClearQueuedPrompt={() => setQueuedChatPrompt(null)}
                     onToast={pushToast}
                   />
                 )}
@@ -902,6 +919,22 @@ export function App() {
           onClose={() => setAiModalOpen(false)}
           item={selectedItem}
           onApply={handleApplyAI}
+          onToast={pushToast}
+        />
+      )}
+
+      {selectedItem && (
+        <ReceiptSearchModal
+          open={receiptModalOpen}
+          onClose={() => setReceiptModalOpen(false)}
+          item={selectedItem}
+          syncConfig={syncConfig}
+          onSyncConfigChange={setSyncConfig}
+          onApplyPatch={handleApplyAgentPatch}
+          onSendToAgentChat={(prompt) => {
+            setQueuedChatPrompt(prompt);
+            setActiveTab('chat');
+          }}
           onToast={pushToast}
         />
       )}

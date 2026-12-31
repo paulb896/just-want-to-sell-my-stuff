@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2, Sparkles } from 'lucide-react';
+import { Mail, Plus, Trash2, Sparkles } from 'lucide-react';
 import {
   CATEGORIES,
   CATEGORY_MAP,
@@ -14,9 +14,10 @@ interface DetailsPanelProps {
   item: ListingItem;
   onChange: (patch: Partial<ListingItem>) => void;
   onOpenAI: () => void;
+  onOpenReceipts: () => void;
 }
 
-export function DetailsPanel({ item, onChange, onOpenAI }: DetailsPanelProps) {
+export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: DetailsPanelProps) {
   const [customInclude, setCustomInclude] = useState('');
   const catMeta = CATEGORY_MAP[item.category];
 
@@ -84,10 +85,16 @@ export function DetailsPanel({ item, onChange, onOpenAI }: DetailsPanelProps) {
             <h2 className="card-title">Item Basics</h2>
             <p className="card-desc">Pick a tech category to load tailored spec fields and accessories.</p>
           </div>
-          <button type="button" className="btn btn-ai" onClick={onOpenAI}>
-            <Sparkles size={15} aria-hidden="true" />
-            AI Auto-Fill
-          </button>
+          <div className="photo-header-actions">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenReceipts}>
+              <Mail size={14} aria-hidden="true" />
+              Gmail Receipt
+            </button>
+            <button type="button" className="btn btn-ai btn-sm" onClick={onOpenAI}>
+              <Sparkles size={14} aria-hidden="true" />
+              AI Auto-Fill
+            </button>
+          </div>
         </div>
 
         <div className="category-grid" role="radiogroup" aria-label="Tech category">

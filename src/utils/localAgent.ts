@@ -8,6 +8,7 @@ export interface LocalAgentConfig {
   backend: AgentBackend;
   model: string;
   bridgeUrl: string;
+  bridgeToken: string;
   openaiBaseUrl: string;
   openaiApiKey: string;
   autoApply: boolean;
@@ -64,6 +65,7 @@ export function loadAgentConfig(): LocalAgentConfig {
     backend: 'antigravity',
     model: 'default',
     bridgeUrl: 'http://127.0.0.1:8787',
+    bridgeToken: '',
     openaiBaseUrl: 'http://127.0.0.1:1234/v1',
     openaiApiKey: '',
     autoApply: false,
@@ -77,6 +79,44 @@ export function loadAgentConfig(): LocalAgentConfig {
   }
 }
 
+/**
+ * Absorbs optional ?agentUrl=...&agentToken=... query params so a user can
+ * pair their phone to their laptop's remote Antigravity bridge in 1 tap.
+ */
+export function absorbAgentConfigFromUrl(): { imported: boolean; config: LocalAgentConfig } {
+  const current = loadAgentConfig();
+  try {
+    const url = new URL(window.location.href);
+    const agentUrl = url.searchParams.get('agentUrl');
+    const agentToken = url.searchParams.get('agentToken');
+    if (!agentUrl && !agentToken) return { imported: false, config: current };
+
+    const updated: LocalAgentConfig = {
+      ...current,
+      backend: 'antigravity',
+      ...(agentUrl ? { bridgeUrl: agentUrl.trim() } : {}),
+      ...(agentToken ? { bridgeToken: agentToken.trim() } : {}),
+    };
+    saveAgentConfig(updated);
+
+    url.searchParams.delete('agentUrl');
+    url.searchParams.delete('agentToken');
+    window.history.replaceState({}, '', url.toString());
+    return { imported: true, config: updated };
+  } catch {
+    return { imported: false, config: current };
+  }
+}
+
+export function buildRemoteAgentPairUrl(config: LocalAgentConfig): string {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  if (config.bridgeUrl.trim()) url.searchParams.set('agentUrl', config.bridgeUrl.trim());
+  if (config.bridgeToken.trim()) url.searchParams.set('agentToken', config.bridgeToken.trim());
+  return url.toString();
+}
+
 export function saveAgentConfig(cfg: LocalAgentConfig): void {
   try {
     localStorage.setItem(AGENT_CONFIG_KEY, JSON.stringify(cfg));
@@ -85,7 +125,10 @@ export function saveAgentConfig(cfg: LocalAgentConfig): void {
   }
 }
 
-export async function detectLocalSetup(bridgeUrl = 'http://127.0.0.1:8787'): Promise<LocalSetupStatus> {
+export async function detectLocalSetup(
+  bridgeUrl = 'http://127.0.0.1:8787',
+  bridgeToken = ''
+): Promise<LocalSetupStatus> {
   const status: LocalSetupStatus = {
     devProxyAvailable: false,
     devAgyAvailable: false,
@@ -116,11 +159,21 @@ export async function detectLocalSetup(bridgeUrl = 'http://127.0.0.1:8787'): Pro
     // Static build / GitHub Pages (no Vite dev server)
   }
 
-  // 2. Check standalone Local Agent Bridge if running statically (or if dev didn't find agy)
-  if (!status.devProxyAvailable) {
+  // 2. Check standalone Local/Remote Agent Bridge if running statically OR when user configured a remote URL
+  const isCustomRemote =
+    Boolean(bridgeUrl.trim()) &&
+    !bridgeUrl.includes('127.0.0.1:8787') &&
+    !bridgeUrl.includes('localhost:8787');
+
+  if (!status.devProxyAvailable || isCustomRemote) {
     try {
       const cleanBridge = bridgeUrl.replace(/\/+$/, '');
-      const res = await fetch(`${cleanBridge}/health`, { signal: AbortSignal.timeout(1200) });
+      const headers: Record<string, string> = {};
+      if (bridgeToken.trim()) headers['Authorization'] = `Bearer ${bridgeToken.trim()}`;
+      const res = await fetch(`${cleanBridge}/health`, {
+        headers,
+        signal: AbortSignal.timeout(2200),
+      });
       if (res.ok) {
         const data = await res.json();
         status.bridgeRunning = Boolean(data.ok);
@@ -130,7 +183,7 @@ export async function detectLocalSetup(bridgeUrl = 'http://127.0.0.1:8787'): Pro
         status.bridgeHasGeminiKey = Boolean(data.hasGeminiKey);
       }
     } catch {
-      // Bridge not running
+      // Bridge not running or unreachable
     }
   }
 
@@ -301,11 +354,20 @@ export async function sendAgentChat(
     { role: 'user' as const, content: userMessage },
   ];
 
-  // 0. Antigravity Agent (agy CLI — uses your signed-in Antigravity allotment)
+  const bridgeHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (config.bridgeToken.trim()) {
+    bridgeHeaders['Authorization'] = `Bearer ${config.bridgeToken.trim()}`;
+  }
+
+  // 0. Antigravity Agent (agy CLI — local dev proxy OR remote/local Agent Bridge)
   if (config.backend === 'antigravity') {
     const agyModel = config.model || 'default';
+    const preferRemoteBridge =
+      Boolean(config.bridgeUrl.trim()) &&
+      !config.bridgeUrl.includes('127.0.0.1:8787') &&
+      !config.bridgeUrl.includes('localhost:8787');
 
-    if (setupStatus.devProxyAvailable) {
+    if (setupStatus.devProxyAvailable && !preferRemoteBridge) {
       const res = await fetch('/api/local/antigravity/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -323,12 +385,12 @@ export async function sendAgentChat(
     const cleanBridge = config.bridgeUrl.replace(/\/+$/, '');
     const res = await fetch(`${cleanBridge}/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: bridgeHeaders,
       signal,
       body: JSON.stringify({ provider: 'antigravity', model: agyModel, messages }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || `Local Bridge error (${res.status})`);
+    if (!res.ok) throw new Error(data?.error || `Agent Bridge error (${res.status})`);
     return {
       reply: data.reply || '',
       modelUsed: agyModel === 'default' ? 'Antigravity (agy)' : `Antigravity (${agyModel})`,
@@ -360,7 +422,7 @@ export async function sendAgentChat(
       const cleanBridge = config.bridgeUrl.replace(/\/+$/, '');
       const res = await fetch(`${cleanBridge}/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: bridgeHeaders,
         signal,
         body: JSON.stringify({ provider: 'ollama', model, messages }),
       });
@@ -386,17 +448,22 @@ export async function sendAgentChat(
     return { reply: data?.message?.content || '', modelUsed: `Ollama • ${model}` };
   }
 
-  // 2. Local Agent Bridge (explicitly chosen, e.g. from GitHub Pages -> laptop)
+  // 2. Local/Remote Agent Bridge (explicitly chosen)
   if (config.backend === 'local-bridge') {
     const cleanBridge = config.bridgeUrl.replace(/\/+$/, '');
-    const provider = config.model.startsWith('gemini') ? 'gemini' : 'ollama';
+    const provider = config.model.startsWith('gemini')
+      ? 'gemini'
+      : config.model === 'default' || config.model === 'flash' || config.model === 'pro'
+        ? 'antigravity'
+        : 'ollama';
     const res = await fetch(`${cleanBridge}/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: bridgeHeaders,
+      signal,
       body: JSON.stringify({ provider, model: config.model, messages }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || `Local Bridge error (${res.status})`);
+    if (!res.ok) throw new Error(data?.error || `Agent Bridge error (${res.status})`);
     return { reply: data.reply || '', modelUsed: `Bridge • ${data.model || config.model}` };
   }
 

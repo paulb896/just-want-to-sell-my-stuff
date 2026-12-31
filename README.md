@@ -27,11 +27,21 @@ The built-in **AI Agent** tab supports chatting directly with your **local Antig
    curl -fsSL https://antigravity.google/cli/install.sh | bash
    agy   # sign in once with your Google account
    ```
-2. **Using with GitHub Pages**: Run the zero-dependency local bridge on your laptop so the hosted GitHub Pages site can talk to your local `agy` CLI (and local Ollama):
+2. **Using locally with GitHub Pages**: Run the zero-dependency bridge on your laptop so the hosted GitHub Pages site can talk to your local `agy` CLI (and local Ollama):
    ```bash
    npm run agent
    ```
-   TechStash automatically connects to the bridge at `http://127.0.0.1:8787`.
+3. **Remote access (e.g. from your phone to your laptop's Antigravity agent)**:
+   ```bash
+   npm run agent:remote
+   ```
+   This binds `0.0.0.0:8787` and prints a secure **Bearer Auth Token**. To connect from HTTPS GitHub Pages over the internet/phone, expose it via Cloudflare Tunnel (`cloudflared tunnel --url http://127.0.0.1:8787`) or Tailscale Serve, paste the URL + token in **AI Agent → Settings**, and use **Copy Phone Agent Pair Link**.
+
+## Gmail Receipt Finder
+
+Click **Gmail Receipt** in the Details tab (or **Receipts** in the AI Agent tab) to either:
+- **Search Gmail directly** (enable **Gmail API** in the same Google Cloud project as Sheets/Drive Sync; uses read-only `gmail.readonly` scope in your browser), or
+- **Paste receipt text** to instantly parse exact product variants (GPU, display refresh rate, storage, switches, color, MSRP, purchase date, and bundled accessories) or send the receipt to your AI Agent for refinement.
 
 ## Syncing Between Phone & Laptop (Google Sheets + Drive)
 

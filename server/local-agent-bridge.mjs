@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
- * TechStash Local Agent Bridge (zero-dependency Node HTTP server)
+ * TechStash Local & Remote Agent Bridge (zero-dependency Node HTTP server)
  *
- * Run with: npm run agent
- * Connects TechStash (both localhost and GitHub Pages) to your local AI setup:
+ * Local mode:  npm run agent          (binds 127.0.0.1:8787)
+ * Remote mode: npm run agent:remote   (binds 0.0.0.0:8787 with Bearer token auth)
+ *
+ * Connects TechStash (localhost, GitHub Pages, or phone via Tailscale / Cloudflare Tunnel)
+ * to your machine's AI setup:
  *   - Antigravity CLI (`agy -p ...`) — uses your signed-in Antigravity allotment
  *   - Local Ollama (http://127.0.0.1:11434)
  *   - Local GEMINI_API_KEY in .env (with Google Search grounding)
@@ -13,8 +16,15 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 
+const IS_REMOTE =
+  process.argv.includes('--remote') ||
+  process.env.AGENT_BRIDGE_REMOTE === '1' ||
+  process.env.AGENT_BRIDGE_HOST === '0.0.0.0';
+
+const HOST = process.env.AGENT_BRIDGE_HOST || (IS_REMOTE ? '0.0.0.0' : '127.0.0.1');
 const PORT = Number(process.env.AGENT_BRIDGE_PORT || 8787);
 const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
 
@@ -35,6 +45,23 @@ function loadDotEnv() {
 
 const dotEnv = loadDotEnv();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || dotEnv.GEMINI_API_KEY || '';
+const AUTH_TOKEN =
+  process.env.AGENT_BRIDGE_TOKEN ||
+  dotEnv.AGENT_BRIDGE_TOKEN ||
+  (IS_REMOTE ? crypto.randomBytes(18).toString('base64url') : '');
+
+function getLanIps() {
+  const ips = [];
+  const nets = os.networkInterfaces();
+  for (const entries of Object.values(nets)) {
+    for (const info of entries || []) {
+      if (info.family === 'IPv4' && !info.internal) {
+        ips.push(info.address);
+      }
+    }
+  }
+  return ips;
+}
 
 function findAgyBinary() {
   if (process.env.AGY_BIN && fs.existsSync(process.env.AGY_BIN)) {
@@ -49,7 +76,10 @@ function findAgyBinary() {
     if (fs.existsSync(c)) return c;
   }
   try {
-    const resolved = execFileSync('which', ['agy'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const resolved = execFileSync('which', ['agy'], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
     if (resolved) return resolved;
   } catch {
     // Not on PATH
@@ -111,8 +141,24 @@ function setCors(req, res) {
   const origin = req.headers.origin || '*';
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
+}
+
+function checkAuth(req, res) {
+  if (!AUTH_TOKEN) return true;
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (token === AUTH_TOKEN) return true;
+  res.statusCode = 401;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(
+    JSON.stringify({
+      error: 'Unauthorized: enter the Bridge Auth Token shown in your terminal.',
+      authRequired: true,
+    })
+  );
+  return false;
 }
 
 async function readJsonBody(req) {
@@ -149,6 +195,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && url.pathname === '/health') {
+      if (!checkAuth(req, res)) return;
       const ollama = await fetchOllamaModels();
       const agyBin = findAgyBinary();
       res.setHeader('Content-Type', 'application/json');
@@ -156,6 +203,8 @@ const server = http.createServer(async (req, res) => {
         JSON.stringify({
           ok: true,
           bridge: 'techstash-local-agent-bridge',
+          remoteEnabled: IS_REMOTE,
+          authRequired: Boolean(AUTH_TOKEN),
           agyAvailable: Boolean(agyBin),
           agyBin: agyBin || null,
           ollamaRunning: ollama.running,
@@ -167,6 +216,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/chat') {
+      if (!checkAuth(req, res)) return;
       const body = await readJsonBody(req);
       const { provider = 'antigravity', model, messages = [], temperature = 0.3 } = body;
 
@@ -186,7 +236,12 @@ const server = http.createServer(async (req, res) => {
         const prompt = formatMessagesForCli(messages);
         const reply = await runAgyPrompt(agyBin, prompt, model);
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ reply, model: model && model !== 'default' ? `agy (${model})` : 'agy' }));
+        res.end(
+          JSON.stringify({
+            reply,
+            model: model && model !== 'default' ? `agy (${model})` : 'agy',
+          })
+        );
         return;
       }
 
@@ -267,13 +322,28 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', async () => {
+server.listen(PORT, HOST, async () => {
   const ollama = await fetchOllamaModels();
   const agyBin = findAgyBinary();
-  console.log(`\n✨ TechStash Local Agent Bridge running at http://127.0.0.1:${PORT}`);
+  console.log(`\n✨ TechStash Agent Bridge running at http://${HOST}:${PORT}`);
+  console.log(`   Mode:                  ${IS_REMOTE ? 'REMOTE (0.0.0.0 + Bearer token auth)' : 'LOCAL ONLY (127.0.0.1)'}`);
   console.log(`   Antigravity CLI (agy): ${agyBin ? `Connected (${agyBin})` : 'Not installed yet'}`);
   console.log(
     `   Ollama (${OLLAMA_HOST}): ${ollama.running ? `Connected (${ollama.models.length} models)` : 'Not detected'}`
   );
-  console.log(`   Local GEMINI_API_KEY: ${GEMINI_API_KEY ? 'Configured' : 'Not set'}\n`);
+  console.log(`   Local GEMINI_API_KEY:  ${GEMINI_API_KEY ? 'Configured' : 'Not set'}`);
+  if (AUTH_TOKEN) {
+    console.log(`\n🔐 Bridge Auth Token: ${AUTH_TOKEN}`);
+    const ips = getLanIps();
+    if (ips.length > 0) {
+      console.log(`   LAN URL: http://${ips[0]}:${PORT}`);
+    }
+    console.log(
+      `   Tip for HTTPS GitHub Pages from phone: expose with Cloudflare Tunnel or Tailscale Serve:\n` +
+        `     cloudflared tunnel --url http://127.0.0.1:${PORT}\n` +
+        `   Then paste the https://... URL + Auth Token into TechStash -> AI Agent -> Settings.\n`
+    );
+  } else {
+    console.log('');
+  }
 });

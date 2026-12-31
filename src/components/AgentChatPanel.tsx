@@ -3,10 +3,13 @@ import {
   Bot,
   Check,
   Cpu,
+  Globe,
   Loader2,
+  Mail,
   RefreshCw,
   Send,
   Settings2,
+  Smartphone,
   Sparkles,
   Trash2,
   User,
@@ -15,8 +18,9 @@ import {
 import { createId } from '../data/templates';
 import type { ListingItem } from '../types';
 import {
+  absorbAgentConfigFromUrl,
+  buildRemoteAgentPairUrl,
   detectLocalSetup,
-  loadAgentConfig,
   parseAgentReply,
   saveAgentConfig,
   sendAgentChat,
@@ -33,6 +37,9 @@ interface AgentChatPanelProps {
   messages: ChatMessage[];
   onMessagesChange: (next: ChatMessage[]) => void;
   onApplyPatch: (patch: ListingPatch) => void;
+  onOpenReceipts: () => void;
+  queuedPrompt?: string | null;
+  onClearQueuedPrompt?: () => void;
   onToast: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
@@ -94,9 +101,12 @@ export function AgentChatPanel({
   messages,
   onMessagesChange,
   onApplyPatch,
+  onOpenReceipts,
+  queuedPrompt,
+  onClearQueuedPrompt,
   onToast,
 }: AgentChatPanelProps) {
-  const [config, setConfig] = useState<LocalAgentConfig>(() => loadAgentConfig());
+  const [config, setConfig] = useState<LocalAgentConfig>(() => absorbAgentConfigFromUrl().config);
   const [setupStatus, setSetupStatus] = useState<LocalSetupStatus>({
     devProxyAvailable: false,
     devAgyAvailable: false,
@@ -128,9 +138,12 @@ export function AgentChatPanel({
     return Array.from(new Set(merged));
   }, [setupStatus]);
 
-  const refreshConnection = async (bridgeUrl = config.bridgeUrl) => {
+  const refreshConnection = async (
+    bridgeUrl = config.bridgeUrl,
+    bridgeToken = config.bridgeToken
+  ) => {
     setChecking(true);
-    const detected = await detectLocalSetup(bridgeUrl);
+    const detected = await detectLocalSetup(bridgeUrl, bridgeToken);
     setSetupStatus(detected);
 
     // Smartly pick an installed chat model if current model isn't in the discovered list
@@ -168,6 +181,13 @@ export function AgentChatPanel({
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, sending]);
+
+  useEffect(() => {
+    if (queuedPrompt && queuedPrompt.trim()) {
+      setInput(queuedPrompt);
+      onClearQueuedPrompt?.();
+    }
+  }, [queuedPrompt, onClearQueuedPrompt]);
 
   const updateConfig = (patch: Partial<LocalAgentConfig>) => {
     const next = { ...config, ...patch };
@@ -342,9 +362,18 @@ export function AgentChatPanel({
 
           <button
             type="button"
+            className="btn btn-xs btn-secondary"
+            onClick={onOpenReceipts}
+            title="Search Gmail receipts or paste an order email to extract exact variant specs"
+          >
+            <Mail size={13} aria-hidden="true" /> Receipts
+          </button>
+
+          <button
+            type="button"
             className="icon-btn"
-            title="Re-detect local AI setup"
-            aria-label="Re-detect local AI setup"
+            title="Re-detect local/remote AI setup"
+            aria-label="Re-detect local or remote AI setup"
             onClick={() => void refreshConnection()}
           >
             <RefreshCw size={14} className={checking ? 'spin' : undefined} aria-hidden="true" />
@@ -417,21 +446,62 @@ export function AgentChatPanel({
               />
             </div>
 
-            {config.backend === 'local-bridge' && (
-              <div className="field span-2">
-                <label htmlFor="agent-bridge-url">Local Bridge URL</label>
-                <input
-                  id="agent-bridge-url"
-                  type="url"
-                  value={config.bridgeUrl}
-                  onChange={(e) => updateConfig({ bridgeUrl: e.target.value })}
-                  placeholder="http://127.0.0.1:8787"
-                />
-                <span className="hint">
-                  Run <code>npm run agent</code> on your laptop so even GitHub Pages can chat with your local Ollama or{' '}
-                  <code>.env</code> Gemini key.
-                </span>
-              </div>
+            {(config.backend === 'antigravity' || config.backend === 'local-bridge') && (
+              <>
+                <div className="field">
+                  <label htmlFor="agent-bridge-url">
+                    <Globe size={13} aria-hidden="true" /> Local or Remote Bridge URL
+                  </label>
+                  <input
+                    id="agent-bridge-url"
+                    type="url"
+                    value={config.bridgeUrl}
+                    onChange={(e) => updateConfig({ bridgeUrl: e.target.value })}
+                    placeholder="http://127.0.0.1:8787 or https://xxx.trycloudflare.com"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="agent-bridge-token">Remote Auth Token (from npm run agent:remote)</label>
+                  <input
+                    id="agent-bridge-token"
+                    type="password"
+                    value={config.bridgeToken}
+                    onChange={(e) => updateConfig({ bridgeToken: e.target.value })}
+                    placeholder="Optional for localhost; required for remote"
+                  />
+                </div>
+                <div className="field span-2">
+                  <span className="hint">
+                    <strong>Remote access from phone / GitHub Pages:</strong> Run <code>npm run agent:remote</code> on
+                    your laptop (prints an Auth Token), then expose it over HTTPS with{' '}
+                    <code>cloudflared tunnel --url http://127.0.0.1:8787</code> or Tailscale Serve.
+                  </span>
+                  <div className="remote-pair-row">
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={() => void refreshConnection(config.bridgeUrl, config.bridgeToken)}
+                    >
+                      Test Bridge Connection
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ai"
+                      disabled={!config.bridgeUrl.trim()}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(buildRemoteAgentPairUrl(config));
+                          onToast('Copied remote agent pair link! Open on your phone to connect.');
+                        } catch {
+                          onToast('Could not copy link.', 'error');
+                        }
+                      }}
+                    >
+                      <Smartphone size={13} aria-hidden="true" /> Copy Phone Agent Pair Link
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
 
             {config.backend === 'openai-compat' && (

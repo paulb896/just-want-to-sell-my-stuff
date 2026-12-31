@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "agent": "node server/local-agent-bridge.mjs",
+    "agent:remote": "node server/local-agent-bridge.mjs --remote",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
