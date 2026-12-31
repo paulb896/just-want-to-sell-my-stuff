@@ -165,17 +165,24 @@ export function SlackPreviewPanel({ item, onToast }: SlackPreviewPanelProps) {
               </div>
 
               {item.images.length > 0 && (
-                <div className="slack-attachments">
+                <div
+                  className={`slack-attachments${item.images.length === 1 ? ' slack-attachments-single' : ''}`}
+                >
                   {item.images.slice(0, 4).map((img, i) => (
                     <div key={img.id} className="slack-att-thumb">
                       <img src={img.dataUrl} alt={img.caption || `Attachment ${i + 1}`} />
                     </div>
                   ))}
                   {item.images.length > 4 && (
-                    <span className="slack-att-more">+{item.images.length - 4} more</span>
+                    <span className="slack-att-more">+{item.images.length - 4} more photos</span>
                   )}
                 </div>
               )}
+
+              <div className="slack-reactions" aria-hidden="true">
+                <span className="slack-reaction">🔥 2</span>
+                <span className="slack-reaction">👀 3</span>
+              </div>
             </div>
           </div>
         ) : (

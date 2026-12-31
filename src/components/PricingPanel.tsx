@@ -201,46 +201,80 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
         </div>
 
         {stats && (
-          <div className="stats-banner">
-            <div className="stat-box">
-              <span className="stat-label">Market Range ({stats.count})</span>
-              <span className="stat-value">
-                {formatCurrency(stats.min)} – {formatCurrency(stats.max)}
-              </span>
-            </div>
-            <div className="stat-box">
-              <span className="stat-label">Median / Avg</span>
-              <span className="stat-value">
-                {formatCurrency(stats.median)} <span className="stat-sub">/ {formatCurrency(stats.avg)}</span>
-              </span>
-            </div>
-            <div className="stat-box stat-box-highlight">
-              <span className="stat-label">Suggested Slack Price (~10% off)</span>
-              <div className="stat-action-row">
-                <span className="stat-value">{formatCurrency(stats.suggestedSlackPrice)}</span>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-primary"
-                  onClick={() => applySuggested(stats.suggestedSlackPrice, 'Suggested Slack')}
-                >
-                  <Check size={12} aria-hidden="true" /> Use
-                </button>
+          <>
+            <div className="stats-banner">
+              <div className="stat-box">
+                <span className="stat-label">Market Range ({stats.count})</span>
+                <span className="stat-value">
+                  {formatCurrency(stats.min)} – {formatCurrency(stats.max)}
+                </span>
+              </div>
+              <div className="stat-box">
+                <span className="stat-label">Median / Avg</span>
+                <span className="stat-value">
+                  {formatCurrency(stats.median)} <span className="stat-sub">/ {formatCurrency(stats.avg)}</span>
+                </span>
+              </div>
+              <div className="stat-box stat-box-highlight">
+                <span className="stat-label">Suggested Slack Price (~10% off)</span>
+                <div className="stat-action-row">
+                  <span className="stat-value">{formatCurrency(stats.suggestedSlackPrice)}</span>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-primary"
+                    onClick={() => applySuggested(stats.suggestedSlackPrice, 'Suggested Slack')}
+                  >
+                    <Check size={12} aria-hidden="true" /> Use
+                  </button>
+                </div>
+              </div>
+              <div className="stat-box">
+                <span className="stat-label">Quick Sale (~18% off)</span>
+                <div className="stat-action-row">
+                  <span className="stat-value">{formatCurrency(stats.suggestedQuickSale)}</span>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    onClick={() => applySuggested(stats.suggestedQuickSale, 'Quick Sale')}
+                  >
+                    Use
+                  </button>
+                </div>
               </div>
             </div>
-            <div className="stat-box">
-              <span className="stat-label">Quick Sale (~18% off)</span>
-              <div className="stat-action-row">
-                <span className="stat-value">{formatCurrency(stats.suggestedQuickSale)}</span>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-ghost"
-                  onClick={() => applySuggested(stats.suggestedQuickSale, 'Quick Sale')}
-                >
-                  Use
-                </button>
-              </div>
-            </div>
-          </div>
+
+            {stats.max > stats.min && item.askingPrice != null && item.askingPrice > 0 && (() => {
+              const rawPct = ((item.askingPrice - stats.min) / (stats.max - stats.min)) * 100;
+              const clampedPct = Math.min(100, Math.max(0, rawPct));
+              const alignClass =
+                clampedPct < 16 ? ' pin-left' : clampedPct > 84 ? ' pin-right' : '';
+              return (
+                <div className="price-gauge" aria-label="Asking price position relative to market comps">
+                  <div className="price-gauge-labels">
+                    <span>Low {formatCurrency(stats.min)}</span>
+                    <span>Median {formatCurrency(stats.median)}</span>
+                    <span>High {formatCurrency(stats.max)}</span>
+                  </div>
+                  <div className="price-gauge-track">
+                    <div
+                      className="price-gauge-median"
+                      style={{
+                        left: `${Math.min(100, Math.max(0, ((stats.median - stats.min) / (stats.max - stats.min)) * 100))}%`,
+                      }}
+                      title={`Market Median: ${formatCurrency(stats.median)}`}
+                    />
+                    <div
+                      className={`price-gauge-pin${alignClass}`}
+                      style={{ left: `${clampedPct}%` }}
+                      title={`Your Asking Price: ${formatCurrency(item.askingPrice)}`}
+                    >
+                      <span className="price-gauge-pin-tag">You: {formatCurrency(item.askingPrice)}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </>
         )}
 
         <form className="add-comp-form" onSubmit={handleAddComp}>

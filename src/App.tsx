@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  Camera,
+  CheckCircle2,
+  Circle,
   Cloud,
   Copy,
   DollarSign,
   Download,
   FileText,
+  Hash,
   Image as ImageIcon,
   Layers,
   Loader2,
   Moon,
+  Package,
   Plus,
   RefreshCw,
   Search,
   Sparkles,
   Sun,
   Trash2,
+  TrendingUp,
   Upload,
 } from 'lucide-react';
 import { AIResearchModal } from './components/AIResearchModal';
@@ -48,6 +54,7 @@ import {
 } from './utils/storage';
 
 type EditorTab = 'details' | 'pricing' | 'photos';
+type MobilePane = 'inventory' | 'editor' | 'preview';
 
 function getSystemScheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -64,6 +71,7 @@ export function App() {
   const [loaded, setLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<EditorTab>('details');
+  const [mobilePane, setMobilePane] = useState<MobilePane>('editor');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ListingStatus>('all');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -213,9 +221,37 @@ export function App() {
 
   const stashSummary = useMemo(() => {
     const active = items.filter((i) => i.status !== 'sold');
+    const readyCount = items.filter((i) => i.status === 'ready').length;
+    const soldValue = items
+      .filter((i) => i.status === 'sold')
+      .reduce((sum, i) => sum + (i.askingPrice ?? 0), 0);
     const totalValue = active.reduce((sum, i) => sum + (i.askingPrice ?? 0), 0);
-    return { activeCount: active.length, totalValue };
+    return { activeCount: active.length, readyCount, totalValue, soldValue };
   }, [items]);
+
+  const readiness = useMemo(() => {
+    if (!selectedItem) return null;
+    const checks: Array<{ key: string; label: string; done: boolean; tab: EditorTab }> = [
+      { key: 'title', label: 'Title', done: selectedItem.title.trim().length >= 3, tab: 'details' },
+      {
+        key: 'specs',
+        label: 'Specs',
+        done: selectedItem.specs.some((s) => s.label.trim() && s.value.trim()),
+        tab: 'details',
+      },
+      {
+        key: 'price',
+        label: 'Price',
+        done: selectedItem.askingPrice != null && selectedItem.askingPrice > 0,
+        tab: 'pricing',
+      },
+      { key: 'comps', label: 'Comps', done: selectedItem.comps.length > 0, tab: 'pricing' },
+      { key: 'photos', label: 'Photos', done: selectedItem.images.length > 0, tab: 'photos' },
+    ];
+    const doneCount = checks.filter((c) => c.done).length;
+    const pct = Math.round((doneCount / checks.length) * 100);
+    return { checks, doneCount, total: checks.length, pct };
+  }, [selectedItem]);
 
   const updateSelected = useCallback(
     (patch: Partial<ListingItem>) => {
@@ -235,6 +271,7 @@ export function App() {
     setItems((prev) => [fresh, ...prev]);
     setSelectedId(fresh.id);
     setActiveTab('details');
+    setMobilePane('editor');
     pushToast('Created new listing draft');
   };
 
@@ -443,9 +480,23 @@ export function App() {
       </header>
 
       {/* Main 3-Pane Workspace */}
-      <div className="workspace-grid">
+      <div className={`workspace-grid mobile-pane-${mobilePane}`}>
         {/* Left Sidebar: Inventory */}
         <aside className="sidebar" aria-label="Your tech inventory">
+          <div className="sidebar-summary-card">
+            <div className="summary-top">
+              <span className="summary-kicker">Active Stash Value</span>
+              <span className="summary-ready-pill">{stashSummary.readyCount} ready</span>
+            </div>
+            <div className="summary-amount">{formatCurrency(stashSummary.totalValue)}</div>
+            <div className="summary-sub">
+              <span>{stashSummary.activeCount} active item{stashSummary.activeCount === 1 ? '' : 's'}</span>
+              {stashSummary.soldValue > 0 && (
+                <span>• {formatCurrency(stashSummary.soldValue)} sold</span>
+              )}
+            </div>
+          </div>
+
           <div className="sidebar-controls">
             <div className="search-wrap">
               <Search size={14} aria-hidden="true" className="search-icon" />
@@ -489,7 +540,10 @@ export function App() {
                     <button
                       type="button"
                       className={`inventory-card${isSelected ? ' selected' : ''}`}
-                      onClick={() => setSelectedId(item.id)}
+                      onClick={() => {
+                        setSelectedId(item.id);
+                        setMobilePane('editor');
+                      }}
                     >
                       <div className="inv-thumb">
                         {item.images[0] ? (
@@ -502,7 +556,21 @@ export function App() {
                         <span className="inv-title">{item.title || 'Untitled Tech Item'}</span>
                         <div className="inv-meta">
                           <span className="inv-price">{formatCurrency(item.askingPrice)}</span>
-                          <span className={`status-dot status-${item.status}`}>{item.status}</span>
+                          <div className="inv-badges">
+                            {item.images.length > 0 && (
+                              <span className="inv-mini-stat" title={`${item.images.length} photos`}>
+                                <Camera size={10} aria-hidden="true" />
+                                {item.images.length}
+                              </span>
+                            )}
+                            {item.comps.length > 0 && (
+                              <span className="inv-mini-stat" title={`${item.comps.length} price comps`}>
+                                <TrendingUp size={10} aria-hidden="true" />
+                                {item.comps.length}
+                              </span>
+                            )}
+                            <span className={`status-dot status-${item.status}`}>{item.status}</span>
+                          </div>
                         </div>
                       </div>
                     </button>
@@ -517,6 +585,95 @@ export function App() {
         <main className="editor-pane">
           {selectedItem ? (
             <>
+              {/* Hero Strip */}
+              <div className="editor-hero">
+                <div className="hero-left">
+                  <div className="hero-avatar">
+                    {selectedItem.images[0] ? (
+                      <img src={selectedItem.images[0].dataUrl} alt="" />
+                    ) : (
+                      <span aria-hidden="true">{CATEGORY_MAP[selectedItem.category].emoji}</span>
+                    )}
+                  </div>
+                  <div className="hero-meta">
+                    <div className="hero-title-row">
+                      <h1 className="hero-title">
+                        {selectedItem.title.trim() || 'Untitled Tech Item'}
+                      </h1>
+                      <span className={`status-dot status-${selectedItem.status}`}>
+                        {selectedItem.status}
+                      </span>
+                    </div>
+                    <div className="hero-sub-row">
+                      <span>{CATEGORY_MAP[selectedItem.category].label}</span>
+                      {(selectedItem.brand || selectedItem.model) && (
+                        <>
+                          <span className="dot">•</span>
+                          <span>{[selectedItem.brand, selectedItem.model].filter(Boolean).join(' ')}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="hero-price-box">
+                  <div className="hero-price-main">
+                    <span className="hero-price-val">{formatCurrency(selectedItem.askingPrice)}</span>
+                    {selectedItem.obo && selectedItem.askingPrice != null && (
+                      <span className="hero-obo-tag">OBO</span>
+                    )}
+                  </div>
+                  {selectedItem.msrpPrice &&
+                    selectedItem.askingPrice &&
+                    selectedItem.msrpPrice > selectedItem.askingPrice && (
+                      <div className="hero-msrp-row">
+                        <del>{formatCurrency(selectedItem.msrpPrice)}</del>
+                        <span className="hero-discount-pill">
+                          {Math.round(
+                            ((selectedItem.msrpPrice - selectedItem.askingPrice) /
+                              selectedItem.msrpPrice) *
+                              100
+                          )}
+                          % off
+                        </span>
+                      </div>
+                    )}
+                </div>
+              </div>
+
+              {readiness && (
+                <div className="readiness-bar" aria-label="Listing readiness checklist">
+                  <div className="readiness-meter">
+                    <span className="readiness-label">
+                      Readiness <strong>{readiness.doneCount}/{readiness.total}</strong>
+                    </span>
+                    <div className="readiness-track" aria-hidden="true">
+                      <div
+                        className="readiness-fill"
+                        style={{ width: `${readiness.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="readiness-pills">
+                    {readiness.checks.map((chk) => (
+                      <button
+                        key={chk.key}
+                        type="button"
+                        className={`readiness-pill${chk.done ? ' done' : ''}`}
+                        onClick={() => setActiveTab(chk.tab)}
+                      >
+                        {chk.done ? (
+                          <CheckCircle2 size={12} aria-hidden="true" />
+                        ) : (
+                          <Circle size={12} aria-hidden="true" />
+                        )}
+                        {chk.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="editor-header">
                 <div className="editor-tabs" role="tablist" aria-label="Listing sections">
                   <button
@@ -627,6 +784,34 @@ export function App() {
         {/* Right Pane: Live Slack Preview & One-Click Copy */}
         {selectedItem && <SlackPreviewPanel item={selectedItem} onToast={pushToast} />}
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Workspace sections">
+        <button
+          type="button"
+          className={`mobile-nav-btn${mobilePane === 'inventory' ? ' active' : ''}`}
+          onClick={() => setMobilePane('inventory')}
+        >
+          <Package size={18} aria-hidden="true" />
+          <span>Stash ({items.length})</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn${mobilePane === 'editor' ? ' active' : ''}`}
+          onClick={() => setMobilePane('editor')}
+        >
+          <FileText size={18} aria-hidden="true" />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn${mobilePane === 'preview' ? ' active' : ''}`}
+          onClick={() => setMobilePane('preview')}
+        >
+          <Hash size={18} aria-hidden="true" />
+          <span>Slack</span>
+        </button>
+      </nav>
 
       {/* Modals */}
       {selectedItem && (
