@@ -80,7 +80,7 @@ export const CONDITIONS: Array<{ id: ItemCondition; label: string; short: string
   { id: 'parts', label: 'For Parts / As-Is', short: 'For Parts', hint: 'Has defects or needs repair' },
 ];
 
-export const DEFAULT_PAYMENT_METHODS = ['Venmo', 'Zelle', 'Cash', 'PayPal'];
+export const DEFAULT_PAYMENT_METHODS = ['e-Transfer', 'Venmo', 'Zelle', 'Cash', 'PayPal'];
 
 export function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -117,7 +117,7 @@ export function createBlankListing(category: TechCategory = 'laptop'): ListingIt
     description: '',
     location: 'Local pickup / office handoff',
     pickupOrShip: 'both',
-    paymentMethods: ['Venmo', 'Zelle', 'Cash'],
+    paymentMethods: ['e-Transfer', 'Venmo', 'Zelle', 'Cash'],
     comps: [],
     images: [],
     createdAt: now,
@@ -152,7 +152,7 @@ export function createSampleListings(): ListingItem[] {
       description: 'Upgraded to a new machine so letting this one go. Runs silent and fast, great for dev work or video editing. Happy to let you test it out in person.',
       location: 'Office handoff or local pickup',
       pickupOrShip: 'both',
-      paymentMethods: ['Venmo', 'Zelle', 'Cash'],
+      paymentMethods: ['e-Transfer', 'Venmo', 'Zelle', 'Cash'],
       comps: [
         { id: createId(), source: 'eBay Sold', price: 1180, condition: 'Excellent', note: 'Sold w/ charger', dateAdded: now },
         { id: createId(), source: 'Swappa', price: 1140, condition: 'Good', note: 'No box', dateAdded: now },
@@ -185,7 +185,7 @@ export function createSampleListings(): ListingItem[] {
       description: 'Barely touched over the last year—mostly sat in the dock. Everything works like new and comes with a nice hard-shell travel case.',
       location: 'Office handoff or local pickup',
       pickupOrShip: 'local',
-      paymentMethods: ['Venmo', 'Zelle', 'Cash'],
+      paymentMethods: ['e-Transfer', 'Venmo', 'Zelle', 'Cash'],
       comps: [
         { id: createId(), source: 'eBay Sold', price: 295, condition: 'Complete w/ Pro Controller', dateAdded: now },
         { id: createId(), source: 'PriceCharting', price: 245, condition: 'Console CIB only', dateAdded: now },
