@@ -99,10 +99,12 @@ export function AgentChatPanel({
   const [config, setConfig] = useState<LocalAgentConfig>(() => loadAgentConfig());
   const [setupStatus, setSetupStatus] = useState<LocalSetupStatus>({
     devProxyAvailable: false,
+    devAgyAvailable: false,
     devOllamaRunning: false,
     devOllamaModels: [],
     devHasGeminiKey: false,
     bridgeRunning: false,
+    bridgeAgyAvailable: false,
     bridgeOllamaRunning: false,
     bridgeModels: [],
     bridgeHasGeminiKey: false,
@@ -173,8 +175,22 @@ export function AgentChatPanel({
     saveAgentConfig(next);
   };
 
+  const agyOnline = setupStatus.devAgyAvailable || setupStatus.bridgeAgyAvailable;
+
   const connectionSummary = useMemo(() => {
     if (checking) return { online: false, label: 'Detecting local AI…' };
+    if (config.backend === 'antigravity') {
+      if (agyOnline) {
+        return {
+          online: true,
+          label: `Antigravity Agent (agy${config.model && config.model !== 'default' ? ` • ${config.model}` : ''})`,
+        };
+      }
+      if (!setupStatus.devProxyAvailable && !setupStatus.bridgeRunning) {
+        return { online: false, label: 'Antigravity Bridge offline — run npm run agent on your laptop' };
+      }
+      return { online: false, label: 'Antigravity CLI (agy) not installed yet' };
+    }
     if (config.backend === 'local-ollama') {
       if (setupStatus.devOllamaRunning) {
         return { online: true, label: `Local Ollama (${config.model})` };
@@ -196,7 +212,7 @@ export function AgentChatPanel({
       return { online: true, label: `OpenAI-Compatible (${config.model || 'local-model'})` };
     }
     return { online: true, label: `Gemini API (${config.model.startsWith('gemini') ? config.model : 'gemini-2.5-flash'})` };
-  }, [checking, config, setupStatus]);
+  }, [agyOnline, checking, config, setupStatus]);
 
   const handleSend = async (promptOverride?: string) => {
     const text = (promptOverride ?? input).trim();
@@ -292,6 +308,19 @@ export function AgentChatPanel({
         </div>
 
         <div className="agent-conn-controls">
+          {config.backend === 'antigravity' && (
+            <select
+              aria-label="Antigravity model"
+              className="agent-model-select"
+              value={config.model || 'default'}
+              onChange={(e) => updateConfig({ model: e.target.value })}
+            >
+              <option value="default">Default (Your Plan)</option>
+              <option value="flash">Flash (Fast)</option>
+              <option value="pro">Pro (Deep Research)</option>
+            </select>
+          )}
+
           {availableOllamaModels.length > 0 &&
             (config.backend === 'local-ollama' || config.backend === 'local-bridge') && (
               <select
@@ -361,12 +390,15 @@ export function AgentChatPanel({
                 onChange={(e) => {
                   const backend = e.target.value as AgentBackend;
                   const nextModel =
-                    backend === 'gemini'
-                      ? 'gemini-2.5-flash'
-                      : availableOllamaModels[0] || config.model;
+                    backend === 'antigravity'
+                      ? 'default'
+                      : backend === 'gemini'
+                        ? 'gemini-2.5-flash'
+                        : availableOllamaModels[0] || config.model;
                   updateConfig({ backend, model: nextModel });
                 }}
               >
+                <option value="antigravity">Antigravity Agent (agy CLI — uses your allotment)</option>
                 <option value="local-ollama">Local Ollama (auto-detected)</option>
                 <option value="local-bridge">Local Agent Bridge (npm run agent)</option>
                 <option value="openai-compat">OpenAI-Compatible (LM Studio / Jan / vLLM)</option>
@@ -436,6 +468,65 @@ export function AgentChatPanel({
             />
             <span>Auto-apply proposed listing edits immediately (skip confirmation click)</span>
           </label>
+        </div>
+      )}
+
+      {/* Antigravity CLI Setup Helper when agy isn't detected yet */}
+      {!checking && config.backend === 'antigravity' && !agyOnline && (
+        <div className="agy-setup-banner">
+          <div className="agy-setup-text">
+            <strong>Connect your local Antigravity agent (uses your Antigravity allotment):</strong>
+            <ol>
+              <li>
+                Install Antigravity CLI:{' '}
+                <code>curl -fsSL https://antigravity.google/cli/install.sh | bash</code>
+              </li>
+              <li>
+                Run <code>agy</code> once in your terminal to sign in with your Google account.
+              </li>
+              {!setupStatus.devProxyAvailable && (
+                <li>
+                  Run <code>npm run agent</code> on your laptop so GitHub Pages can reach your local <code>agy</code>.
+                </li>
+              )}
+            </ol>
+          </div>
+          <div className="agy-setup-actions">
+            <button
+              type="button"
+              className="btn btn-xs btn-primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    'curl -fsSL https://antigravity.google/cli/install.sh | bash'
+                  );
+                  onToast('Copied Antigravity CLI install command!');
+                } catch {
+                  onToast('Could not copy command.', 'error');
+                }
+              }}
+            >
+              Copy Install Command
+            </button>
+            <button
+              type="button"
+              className="btn btn-xs btn-secondary"
+              onClick={() => void refreshConnection()}
+            >
+              Re-check
+            </button>
+            {availableOllamaModels.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost"
+                onClick={() =>
+                  updateConfig({ backend: 'local-ollama', model: availableOllamaModels[0] })
+                }
+              >
+                Use Local Ollama ({availableOllamaModels[0]})
+              </button>
+            )}
+          </div>
         </div>
       )}
 

@@ -2,7 +2,7 @@ import { CATEGORY_MAP } from '../data/templates';
 import type { ItemCondition, ListingItem, TechCategory } from '../types';
 import { getSavedGeminiKey } from './ai';
 
-export type AgentBackend = 'local-ollama' | 'local-bridge' | 'openai-compat' | 'gemini';
+export type AgentBackend = 'antigravity' | 'local-ollama' | 'local-bridge' | 'openai-compat' | 'gemini';
 
 export interface LocalAgentConfig {
   backend: AgentBackend;
@@ -15,10 +15,12 @@ export interface LocalAgentConfig {
 
 export interface LocalSetupStatus {
   devProxyAvailable: boolean;
+  devAgyAvailable: boolean;
   devOllamaRunning: boolean;
   devOllamaModels: string[];
   devHasGeminiKey: boolean;
   bridgeRunning: boolean;
+  bridgeAgyAvailable: boolean;
   bridgeOllamaRunning: boolean;
   bridgeModels: string[];
   bridgeHasGeminiKey: boolean;
@@ -59,8 +61,8 @@ const AGENT_CONFIG_KEY = 'techstash-local-agent-config-v1';
 
 export function loadAgentConfig(): LocalAgentConfig {
   const defaults: LocalAgentConfig = {
-    backend: 'local-ollama',
-    model: 'llama3.2:latest',
+    backend: 'antigravity',
+    model: 'default',
     bridgeUrl: 'http://127.0.0.1:8787',
     openaiBaseUrl: 'http://127.0.0.1:1234/v1',
     openaiApiKey: '',
@@ -86,10 +88,12 @@ export function saveAgentConfig(cfg: LocalAgentConfig): void {
 export async function detectLocalSetup(bridgeUrl = 'http://127.0.0.1:8787'): Promise<LocalSetupStatus> {
   const status: LocalSetupStatus = {
     devProxyAvailable: false,
+    devAgyAvailable: false,
     devOllamaRunning: false,
     devOllamaModels: [],
     devHasGeminiKey: false,
     bridgeRunning: false,
+    bridgeAgyAvailable: false,
     bridgeOllamaRunning: false,
     bridgeModels: [],
     bridgeHasGeminiKey: false,
@@ -103,6 +107,7 @@ export async function detectLocalSetup(bridgeUrl = 'http://127.0.0.1:8787'): Pro
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = await res.json();
       status.devProxyAvailable = true;
+      status.devAgyAvailable = Boolean(data.agyAvailable);
       status.devOllamaRunning = Boolean(data.ollamaRunning);
       status.devOllamaModels = Array.isArray(data.ollamaModels) ? data.ollamaModels : [];
       status.devHasGeminiKey = Boolean(data.hasServerGeminiKey);
@@ -111,14 +116,15 @@ export async function detectLocalSetup(bridgeUrl = 'http://127.0.0.1:8787'): Pro
     // Static build / GitHub Pages (no Vite dev server)
   }
 
-  // 2. Check standalone Local Agent Bridge only if dev proxy didn't already find Ollama
-  if (!status.devOllamaRunning) {
+  // 2. Check standalone Local Agent Bridge if running statically (or if dev didn't find agy)
+  if (!status.devProxyAvailable) {
     try {
       const cleanBridge = bridgeUrl.replace(/\/+$/, '');
       const res = await fetch(`${cleanBridge}/health`, { signal: AbortSignal.timeout(1200) });
       if (res.ok) {
         const data = await res.json();
         status.bridgeRunning = Boolean(data.ok);
+        status.bridgeAgyAvailable = Boolean(data.agyAvailable);
         status.bridgeOllamaRunning = Boolean(data.ollamaRunning);
         status.bridgeModels = Array.isArray(data.ollamaModels) ? data.ollamaModels : [];
         status.bridgeHasGeminiKey = Boolean(data.hasGeminiKey);
@@ -294,6 +300,40 @@ export async function sendAgentChat(
     ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
     { role: 'user' as const, content: userMessage },
   ];
+
+  // 0. Antigravity Agent (agy CLI — uses your signed-in Antigravity allotment)
+  if (config.backend === 'antigravity') {
+    const agyModel = config.model || 'default';
+
+    if (setupStatus.devProxyAvailable) {
+      const res = await fetch('/api/local/antigravity/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({ model: agyModel, messages }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || `Antigravity CLI error (${res.status})`);
+      return {
+        reply: data.reply || '',
+        modelUsed: agyModel === 'default' ? 'Antigravity (agy)' : `Antigravity (${agyModel})`,
+      };
+    }
+
+    const cleanBridge = config.bridgeUrl.replace(/\/+$/, '');
+    const res = await fetch(`${cleanBridge}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+      body: JSON.stringify({ provider: 'antigravity', model: agyModel, messages }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || `Local Bridge error (${res.status})`);
+    return {
+      reply: data.reply || '',
+      modelUsed: agyModel === 'default' ? 'Antigravity (agy)' : `Antigravity (${agyModel})`,
+    };
+  }
 
   // 1. Local Ollama (prefers Vite dev proxy -> Local Bridge -> Direct Ollama)
   if (config.backend === 'local-ollama') {

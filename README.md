@@ -13,22 +13,25 @@ A local-first web app for gathering used tech prices, prepping EXIF-stripped pho
   - **Direct Gemini API**: Optional 1-click `gemini-2.5-flash` with Google Search grounding + photo Vision (using a local `.env` `GEMINI_API_KEY` in dev or a browser-saved Google AI Studio key).
 - **Google Sheets + Google Drive Cloud Sync**: Syncs your inventory table to a `TechStash Inventory` Google Sheet and photos to a `TechStash Photos` Drive folder with a 1-tap **Phone Setup Link**.
 
-## Local Development & Local AI Agent Chat
+## Local Development & Antigravity Agent Chat
 
 ```bash
 npm install
 npm run dev
 ```
 
-The built-in **AI Agent** tab automatically detects local **Ollama** models (`http://127.0.0.1:11434`) when running `npm run dev`, or connects to any OpenAI-compatible local server (LM Studio, Jan, vLLM) or Gemini API.
+The built-in **AI Agent** tab supports chatting directly with your **local Antigravity agent (`agy` CLI)** using your signed-in Antigravity allotment, as well as local **Ollama** models, OpenAI-compatible local servers (LM Studio, Jan, vLLM), or the Gemini API:
 
-To connect the hosted **GitHub Pages** site to your laptop's local Ollama or `.env` `GEMINI_API_KEY`, run the zero-dependency local bridge:
-
-```bash
-npm run agent
-```
-
-Then choose **Local Agent Bridge** in the AI Agent settings (`http://127.0.0.1:8787`).
+1. **Install Antigravity CLI** (one-time):
+   ```bash
+   curl -fsSL https://antigravity.google/cli/install.sh | bash
+   agy   # sign in once with your Google account
+   ```
+2. **Using with GitHub Pages**: Run the zero-dependency local bridge on your laptop so the hosted GitHub Pages site can talk to your local `agy` CLI (and local Ollama):
+   ```bash
+   npm run agent
+   ```
+   TechStash automatically connects to the bridge at `http://127.0.0.1:8787`.
 
 ## Syncing Between Phone & Laptop (Google Sheets + Drive)
 

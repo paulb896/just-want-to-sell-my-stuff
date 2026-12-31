@@ -4,18 +4,20 @@
  *
  * Run with: npm run agent
  * Connects TechStash (both localhost and GitHub Pages) to your local AI setup:
+ *   - Antigravity CLI (`agy -p ...`) — uses your signed-in Antigravity allotment
  *   - Local Ollama (http://127.0.0.1:11434)
  *   - Local GEMINI_API_KEY in .env (with Google Search grounding)
  */
 
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawn, execFileSync } from 'node:child_process';
 
 const PORT = Number(process.env.AGENT_BRIDGE_PORT || 8787);
 const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
 
-// Load optional .env file from project root
 function loadDotEnv() {
   try {
     const envPath = path.resolve(process.cwd(), '.env');
@@ -33,6 +35,77 @@ function loadDotEnv() {
 
 const dotEnv = loadDotEnv();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || dotEnv.GEMINI_API_KEY || '';
+
+function findAgyBinary() {
+  if (process.env.AGY_BIN && fs.existsSync(process.env.AGY_BIN)) {
+    return process.env.AGY_BIN;
+  }
+  const candidates = [
+    path.join(os.homedir(), '.local', 'bin', 'agy'),
+    '/usr/local/bin/agy',
+    '/opt/homebrew/bin/agy',
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  try {
+    const resolved = execFileSync('which', ['agy'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (resolved) return resolved;
+  } catch {
+    // Not on PATH
+  }
+  return null;
+}
+
+function formatMessagesForCli(messages) {
+  const sys = messages.find((m) => m.role === 'system')?.content || '';
+  const turns = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => `${m.role === 'assistant' ? 'Assistant' : 'User'}: ${m.content}`)
+    .join('\n\n');
+  return `${sys}\n\nConversation:\n${turns}\n\nRespond to the latest User message now.`;
+}
+
+function runAgyPrompt(agyBin, prompt, model) {
+  return new Promise((resolve, reject) => {
+    const args = ['-p', prompt];
+    if (model && model !== 'default') {
+      args.push('--model', model);
+    }
+
+    const child = spawn(agyBin, args, {
+      cwd: process.cwd(),
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(new Error('Antigravity CLI timed out after 120 seconds.'));
+    }, 120_000);
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString('utf-8');
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString('utf-8');
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0 && !stdout.trim()) {
+        reject(new Error(stderr.trim() || `agy exited with code ${code}`));
+      } else {
+        resolve(stdout.trim());
+      }
+    });
+  });
+}
 
 function setCors(req, res) {
   const origin = req.headers.origin || '*';
@@ -53,7 +126,7 @@ async function readJsonBody(req) {
 
 async function fetchOllamaModels() {
   try {
-    const res = await fetch(`${OLLAMA_HOST}/api/tags`, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`${OLLAMA_HOST}/api/tags`, { signal: AbortSignal.timeout(2000) });
     if (!res.ok) return { running: false, models: [] };
     const data = await res.json();
     const models = Array.isArray(data.models) ? data.models.map((m) => m.name) : [];
@@ -77,11 +150,14 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && url.pathname === '/health') {
       const ollama = await fetchOllamaModels();
+      const agyBin = findAgyBinary();
       res.setHeader('Content-Type', 'application/json');
       res.end(
         JSON.stringify({
           ok: true,
           bridge: 'techstash-local-agent-bridge',
+          agyAvailable: Boolean(agyBin),
+          agyBin: agyBin || null,
           ollamaRunning: ollama.running,
           ollamaModels: ollama.models,
           hasGeminiKey: Boolean(GEMINI_API_KEY),
@@ -92,7 +168,27 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/chat') {
       const body = await readJsonBody(req);
-      const { provider = 'ollama', model, messages = [], temperature = 0.3 } = body;
+      const { provider = 'antigravity', model, messages = [], temperature = 0.3 } = body;
+
+      if (provider === 'antigravity') {
+        const agyBin = findAgyBinary();
+        if (!agyBin) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(
+            JSON.stringify({
+              error:
+                'Antigravity CLI (agy) not found on this machine. Install it with: curl -fsSL https://antigravity.google/cli/install.sh | bash',
+            })
+          );
+          return;
+        }
+        const prompt = formatMessagesForCli(messages);
+        const reply = await runAgyPrompt(agyBin, prompt, model);
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ reply, model: model && model !== 'default' ? `agy (${model})` : 'agy' }));
+        return;
+      }
 
       if (provider === 'gemini') {
         if (!GEMINI_API_KEY) {
@@ -137,7 +233,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      // Default: Ollama local chat
+      // Local Ollama
       const chosenModel = model || 'llama3.2:latest';
       const upstream = await fetch(`${OLLAMA_HOST}/api/chat`, {
         method: 'POST',
@@ -146,7 +242,7 @@ const server = http.createServer(async (req, res) => {
           model: chosenModel,
           messages,
           stream: false,
-          options: { temperature },
+          options: { temperature, num_predict: 380 },
         }),
       });
       const data = await upstream.json();
@@ -173,7 +269,9 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '127.0.0.1', async () => {
   const ollama = await fetchOllamaModels();
+  const agyBin = findAgyBinary();
   console.log(`\n✨ TechStash Local Agent Bridge running at http://127.0.0.1:${PORT}`);
+  console.log(`   Antigravity CLI (agy): ${agyBin ? `Connected (${agyBin})` : 'Not installed yet'}`);
   console.log(
     `   Ollama (${OLLAMA_HOST}): ${ollama.running ? `Connected (${ollama.models.length} models)` : 'Not detected'}`
   );
