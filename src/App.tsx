@@ -919,6 +919,11 @@ export function App() {
           onClose={() => setAiModalOpen(false)}
           item={selectedItem}
           onApply={handleApplyAI}
+          onApplyPatch={handleApplyAgentPatch}
+          onOpenChat={(prompt) => {
+            if (prompt) setQueuedChatPrompt(prompt);
+            setActiveTab('chat');
+          }}
           onToast={pushToast}
         />
       )}
