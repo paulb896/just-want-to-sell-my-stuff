@@ -5,6 +5,7 @@ import {
   Loader2,
   Mail,
   MessageSquare,
+  Plus,
   Receipt,
   Search,
   Sparkles,
@@ -61,6 +62,7 @@ export function ReceiptSearchModal({
   const [results, setResults] = useState<GmailReceiptMessage[]>([]);
   const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
   const [pastedText, setPastedText] = useState('');
+  const [filledKeys, setFilledKeys] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,6 +89,16 @@ export function ReceiptSearchModal({
     const p = parseReceiptLocally(activeReceiptText);
     return Object.keys(p).length > 0 ? p : null;
   }, [activeReceiptText]);
+
+  // Reset per-field filled indicators whenever the active receipt changes
+  useEffect(() => {
+    setFilledKeys({});
+  }, [activeReceiptText]);
+
+  const fillField = (key: string, partial: ListingPatch) => {
+    onApplyPatch(partial);
+    setFilledKeys((prev) => ({ ...prev, [key]: true }));
+  };
 
   const handleSearchGmail = async (e?: FormEvent, queryOverride?: string) => {
     e?.preventDefault();
@@ -296,42 +308,188 @@ export function ReceiptSearchModal({
           <h3>
             <Sparkles size={14} aria-hidden="true" /> Extracted Variant &amp; Receipt Details
           </h3>
-          <div className="ai-result-grid">
+          <ul className="extracted-detail-list">
             {parsedPatch.title && (
-              <div>
-                <span className="ai-res-label">Detected Product / Variant</span>
-                <strong>{parsedPatch.title}</strong>
-              </div>
+              <li className="extracted-detail-row">
+                <div className="extracted-detail-info">
+                  <span className="ai-res-label">Title</span>
+                  <strong>{parsedPatch.title}</strong>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn-xs ${filledKeys.title ? 'btn-filled' : 'btn-secondary'}`}
+                  onClick={() => fillField('title', { title: parsedPatch.title })}
+                >
+                  {filledKeys.title ? (
+                    <>
+                      <Check size={12} aria-hidden="true" /> Filled
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={12} aria-hidden="true" /> Fill
+                    </>
+                  )}
+                </button>
+              </li>
             )}
-            {(parsedPatch.brand || parsedPatch.model || parsedPatch.msrpPrice) && (
-              <div>
-                <span className="ai-res-label">Brand / Model / Original Retail</span>
-                <span>
-                  {[parsedPatch.brand, parsedPatch.model].filter(Boolean).join(' ')}
-                  {parsedPatch.msrpPrice ? ` • MSRP ${formatCurrency(parsedPatch.msrpPrice)}` : ''}
-                </span>
-              </div>
+
+            {parsedPatch.brand && (
+              <li className="extracted-detail-row">
+                <div className="extracted-detail-info">
+                  <span className="ai-res-label">Brand</span>
+                  <strong>{parsedPatch.brand}</strong>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn-xs ${filledKeys.brand ? 'btn-filled' : 'btn-secondary'}`}
+                  onClick={() => fillField('brand', { brand: parsedPatch.brand })}
+                >
+                  {filledKeys.brand ? (
+                    <>
+                      <Check size={12} aria-hidden="true" /> Filled
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={12} aria-hidden="true" /> Fill
+                    </>
+                  )}
+                </button>
+              </li>
             )}
-            {parsedPatch.specs && parsedPatch.specs.length > 0 && (
-              <div>
-                <span className="ai-res-label">Parsed Specs ({parsedPatch.specs.length})</span>
-                <span>{parsedPatch.specs.map((s) => `${s.label}: ${s.value}`).join(' • ')}</span>
-              </div>
+
+            {parsedPatch.model && (
+              <li className="extracted-detail-row">
+                <div className="extracted-detail-info">
+                  <span className="ai-res-label">Model</span>
+                  <strong>{parsedPatch.model}</strong>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn-xs ${filledKeys.model ? 'btn-filled' : 'btn-secondary'}`}
+                  onClick={() => fillField('model', { model: parsedPatch.model })}
+                >
+                  {filledKeys.model ? (
+                    <>
+                      <Check size={12} aria-hidden="true" /> Filled
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={12} aria-hidden="true" /> Fill
+                    </>
+                  )}
+                </button>
+              </li>
             )}
-            {parsedPatch.includes && parsedPatch.includes.length > 0 && (
-              <div>
-                <span className="ai-res-label">Bonus / Bundled Items Found</span>
-                <span>{parsedPatch.includes.join(', ')}</span>
-              </div>
+
+            {parsedPatch.category && (
+              <li className="extracted-detail-row">
+                <div className="extracted-detail-info">
+                  <span className="ai-res-label">Category</span>
+                  <strong>{parsedPatch.category}</strong>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn-xs ${filledKeys.category ? 'btn-filled' : 'btn-secondary'}`}
+                  onClick={() => fillField('category', { category: parsedPatch.category })}
+                >
+                  {filledKeys.category ? (
+                    <>
+                      <Check size={12} aria-hidden="true" /> Filled
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={12} aria-hidden="true" /> Fill
+                    </>
+                  )}
+                </button>
+              </li>
             )}
-          </div>
+
+            {parsedPatch.msrpPrice && (
+              <li className="extracted-detail-row">
+                <div className="extracted-detail-info">
+                  <span className="ai-res-label">Original Retail / MSRP</span>
+                  <strong>{formatCurrency(parsedPatch.msrpPrice)}</strong>
+                </div>
+                <button
+                  type="button"
+                  className={`btn btn-xs ${filledKeys.msrpPrice ? 'btn-filled' : 'btn-secondary'}`}
+                  onClick={() => fillField('msrpPrice', { msrpPrice: parsedPatch.msrpPrice })}
+                >
+                  {filledKeys.msrpPrice ? (
+                    <>
+                      <Check size={12} aria-hidden="true" /> Filled
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={12} aria-hidden="true" /> Fill
+                    </>
+                  )}
+                </button>
+              </li>
+            )}
+
+            {parsedPatch.specs?.map((spec, idx) => {
+              const key = `spec-${idx}-${spec.label}`;
+              return (
+                <li key={key} className="extracted-detail-row">
+                  <div className="extracted-detail-info">
+                    <span className="ai-res-label">Spec • {spec.label}</span>
+                    <strong>{spec.value}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-xs ${filledKeys[key] ? 'btn-filled' : 'btn-secondary'}`}
+                    onClick={() => fillField(key, { specs: [spec] })}
+                  >
+                    {filledKeys[key] ? (
+                      <>
+                        <Check size={12} aria-hidden="true" /> Filled
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={12} aria-hidden="true" /> Fill
+                      </>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+
+            {parsedPatch.includes?.map((inc, idx) => {
+              const key = `inc-${idx}-${inc}`;
+              return (
+                <li key={key} className="extracted-detail-row">
+                  <div className="extracted-detail-info">
+                    <span className="ai-res-label">Included Accessory</span>
+                    <strong>{inc}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-xs ${filledKeys[key] ? 'btn-filled' : 'btn-secondary'}`}
+                    onClick={() => fillField(key, { includes: [inc] })}
+                  >
+                    {filledKeys[key] ? (
+                      <>
+                        <Check size={12} aria-hidden="true" /> Added
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={12} aria-hidden="true" /> Add
+                      </>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
 
           <div className="dialog-footer-actions">
             <button type="button" className="btn btn-secondary" onClick={handleRefineWithAgent}>
               <MessageSquare size={14} aria-hidden="true" /> Send to AI Agent Chat
             </button>
             <button type="button" className="btn btn-primary" onClick={handleApplyParsed}>
-              <Check size={14} aria-hidden="true" /> Apply Extracted Details
+              <Check size={14} aria-hidden="true" /> Fill All Details
             </button>
           </div>
         </div>

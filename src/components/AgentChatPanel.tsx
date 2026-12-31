@@ -6,6 +6,7 @@ import {
   Globe,
   Loader2,
   Mail,
+  Plus,
   RefreshCw,
   Send,
   Settings2,
@@ -62,37 +63,82 @@ const QUICK_PROMPTS = [
   },
 ];
 
-function summarizePatch(patch: ListingPatch): Array<{ label: string; value: string }> {
-  const rows: Array<{ label: string; value: string }> = [];
-  if (patch.title) rows.push({ label: 'Title', value: patch.title });
-  if (patch.brand || patch.model) {
-    rows.push({ label: 'Brand / Model', value: [patch.brand, patch.model].filter(Boolean).join(' ') });
-  }
+interface PatchRowItem {
+  key: string;
+  label: string;
+  value: string;
+  partial: ListingPatch;
+}
+
+function summarizePatch(patch: ListingPatch): PatchRowItem[] {
+  const rows: PatchRowItem[] = [];
+  if (patch.title) rows.push({ key: 'title', label: 'Title', value: patch.title, partial: { title: patch.title } });
+  if (patch.brand) rows.push({ key: 'brand', label: 'Brand', value: patch.brand, partial: { brand: patch.brand } });
+  if (patch.model) rows.push({ key: 'model', label: 'Model', value: patch.model, partial: { model: patch.model } });
   if (patch.askingPrice) {
     rows.push({
+      key: 'askingPrice',
       label: 'Asking Price',
       value: `${formatCurrency(patch.askingPrice)}${patch.obo ? ' OBO' : ''}`,
+      partial: { askingPrice: patch.askingPrice, ...(typeof patch.obo === 'boolean' ? { obo: patch.obo } : {}) },
     });
   }
-  if (patch.msrpPrice) rows.push({ label: 'MSRP', value: formatCurrency(patch.msrpPrice) });
-  if (patch.condition) rows.push({ label: 'Condition', value: patch.condition });
-  if (patch.conditionNotes) rows.push({ label: 'Condition Notes', value: patch.conditionNotes });
-  if (patch.description) rows.push({ label: 'Description', value: patch.description });
-  if (patch.specs && patch.specs.length > 0) {
+  if (patch.msrpPrice) {
     rows.push({
-      label: `Specs (${patch.specs.length})`,
-      value: patch.specs.map((s) => `${s.label}: ${s.value}`).join(' • '),
+      key: 'msrpPrice',
+      label: 'MSRP',
+      value: formatCurrency(patch.msrpPrice),
+      partial: { msrpPrice: patch.msrpPrice },
     });
   }
-  if (patch.includes && patch.includes.length > 0) {
-    rows.push({ label: 'Includes', value: patch.includes.join(', ') });
-  }
-  if (patch.comps && patch.comps.length > 0) {
+  if (patch.condition) {
     rows.push({
-      label: `Price Comps (${patch.comps.length})`,
-      value: patch.comps.map((c) => `${c.source} ${formatCurrency(c.price)}`).join(' • '),
+      key: 'condition',
+      label: 'Condition',
+      value: patch.condition,
+      partial: { condition: patch.condition },
     });
   }
+  if (patch.conditionNotes) {
+    rows.push({
+      key: 'conditionNotes',
+      label: 'Condition Notes',
+      value: patch.conditionNotes,
+      partial: { conditionNotes: patch.conditionNotes },
+    });
+  }
+  if (patch.description) {
+    rows.push({
+      key: 'description',
+      label: 'Description',
+      value: patch.description,
+      partial: { description: patch.description },
+    });
+  }
+  patch.specs?.forEach((s, idx) => {
+    rows.push({
+      key: `spec-${idx}-${s.label}`,
+      label: `Spec • ${s.label}`,
+      value: s.value,
+      partial: { specs: [s] },
+    });
+  });
+  patch.includes?.forEach((inc, idx) => {
+    rows.push({
+      key: `inc-${idx}-${inc}`,
+      label: 'Include',
+      value: inc,
+      partial: { includes: [inc] },
+    });
+  });
+  patch.comps?.forEach((c, idx) => {
+    rows.push({
+      key: `comp-${idx}-${c.source}`,
+      label: `Comp • ${c.source}`,
+      value: `${formatCurrency(c.price)}${c.condition ? ` (${c.condition})` : ''}`,
+      partial: { comps: [c] },
+    });
+  });
   return rows;
 }
 
@@ -126,6 +172,7 @@ export function AgentChatPanel({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filledPatchRows, setFilledPatchRows] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -666,11 +713,35 @@ export function AgentChatPanel({
                           )}
                         </div>
                         <ul className="chat-patch-list">
-                          {patchRows.map((row) => (
-                            <li key={row.label}>
-                              <strong>{row.label}:</strong> <span>{row.value}</span>
-                            </li>
-                          ))}
+                          {patchRows.map((row) => {
+                            const rowKey = `${msg.id}:${row.key}`;
+                            const isDone = Boolean(msg.patchApplied || filledPatchRows[rowKey]);
+                            return (
+                              <li key={row.key} className="chat-patch-row">
+                                <div className="chat-patch-row-text">
+                                  <strong>{row.label}:</strong> <span>{row.value}</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  className={`btn btn-xs ${isDone ? 'btn-filled' : 'btn-ghost'}`}
+                                  onClick={() => {
+                                    onApplyPatch(row.partial);
+                                    setFilledPatchRows((prev) => ({ ...prev, [rowKey]: true }));
+                                  }}
+                                >
+                                  {isDone ? (
+                                    <>
+                                      <Check size={11} aria-hidden="true" /> Filled
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus size={11} aria-hidden="true" /> Fill
+                                    </>
+                                  )}
+                                </button>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}
