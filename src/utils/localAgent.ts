@@ -47,12 +47,34 @@ export interface ListingPatch {
   comps?: Array<{ source: string; price: number; condition?: string; note?: string }>;
 }
 
+export interface FieldOptionChoice {
+  label: string;
+  value: string;
+  patch: ListingPatch;
+}
+
+export interface FieldOptionGroup {
+  field: string;
+  label: string;
+  options: FieldOptionChoice[];
+  refineTip?: string;
+}
+
+export interface ListingGapItem {
+  key: string;
+  label: string;
+  value: string;
+  filled: boolean;
+  isSpec?: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   reasoning?: string;
   patch?: ListingPatch;
+  fieldOptions?: FieldOptionGroup[];
   patchApplied?: boolean;
   modelUsed?: string;
   timestamp: string;
@@ -206,11 +228,89 @@ export async function detectLocalSetup(
   return status;
 }
 
+export function getListingDetailAudit(item: ListingItem): ListingGapItem[] {
+  const rows: ListingGapItem[] = [
+    { key: 'title', label: 'Title', value: item.title.trim(), filled: item.title.trim().length >= 3 },
+    { key: 'brand', label: 'Brand', value: item.brand.trim(), filled: item.brand.trim().length > 0 },
+    { key: 'model', label: 'Model', value: item.model.trim(), filled: item.model.trim().length > 0 },
+    {
+      key: 'askingPrice',
+      label: 'Asking Price',
+      value: item.askingPrice != null && item.askingPrice > 0 ? `$${item.askingPrice}${item.obo ? ' OBO' : ''}` : '',
+      filled: item.askingPrice != null && item.askingPrice > 0,
+    },
+    {
+      key: 'msrpPrice',
+      label: 'Original MSRP',
+      value: item.msrpPrice != null && item.msrpPrice > 0 ? `$${item.msrpPrice}` : '',
+      filled: item.msrpPrice != null && item.msrpPrice > 0,
+    },
+    {
+      key: 'conditionNotes',
+      label: 'Condition Notes',
+      value: item.conditionNotes.trim(),
+      filled: item.conditionNotes.trim().length > 0,
+    },
+    {
+      key: 'description',
+      label: 'Slack Blurb',
+      value: item.description.trim(),
+      filled: item.description.trim().length > 0,
+    },
+    {
+      key: 'includes',
+      label: 'Included Items',
+      value: item.includes.join(', '),
+      filled: item.includes.length > 0,
+    },
+    {
+      key: 'comps',
+      label: 'Price Comps',
+      value: item.comps.length > 0 ? `${item.comps.length} logged` : '',
+      filled: item.comps.length > 0,
+    },
+  ];
+
+  for (const spec of item.specs) {
+    if (!spec.label.trim()) continue;
+    rows.push({
+      key: `spec:${spec.label}`,
+      label: spec.label,
+      value: spec.value.trim(),
+      filled: spec.value.trim().length > 0,
+      isSpec: true,
+    });
+  }
+
+  return rows;
+}
+
+export function buildAutoFillGapsPrompt(item: ListingItem): string {
+  const audit = getListingDetailAudit(item);
+  const gaps = audit.filter((r) => !r.filled);
+  if (gaps.length === 0) {
+    return 'Review all filled details on this listing and suggest 2-3 refinement options (better pricing, punchier Slack blurb, or missing buyer-friendly details) using <field_options>.';
+  }
+  const gapNames = gaps.map((g) => `- ${g.label} (field key: ${g.key})`).join('\n');
+  return `Auto-fill check: Please help complete the remaining missing details on this listing:
+${gapNames}
+
+For EACH missing detail above:
+1. If you can determine or estimate likely values (like standard model specs, MSRP, fair Slack pricing tiers, or a Slack blurb), provide 2-3 concrete selectable options inside <field_options>.
+2. If the value depends on my specific physical unit (like battery health, scratches, serial/storage variant, or included accessories), give clear step-by-step instructions in "refineTip" showing how I can check or refine it (e.g. exact OS command/menu or what to look for).
+
+Return a brief conversational summary followed by a valid <field_options> JSON array.`;
+}
+
 export function buildListingSystemPrompt(item: ListingItem): string {
   const cat = CATEGORY_MAP[item.category];
   const filledSpecs = item.specs
     .filter((s) => s.label.trim() && s.value.trim())
     .map((s) => `${s.label}: ${s.value}`)
+    .join(', ');
+  const missingFields = getListingDetailAudit(item)
+    .filter((r) => !r.filled)
+    .map((r) => r.label)
     .join(', ');
 
   return `You are TechStash Assistant helping sell a ${cat.shortLabel} on Slack (#for-sale).
@@ -222,8 +322,11 @@ Current listing:
 - Specs: ${filledSpecs || '(none)'}
 - Includes: ${item.includes.join(', ') || '(none)'}
 - Description: ${item.description || '(blank)'}
+- Missing / Gaps: ${missingFields || 'None!'}
 
-Reply concisely (2-4 sentences). Whenever you propose listing field updates, end your reply with ONE valid JSON block inside <listing_patch>...</listing_patch> containing ONLY changed fields from: title, brand, model, category, condition, conditionNotes, askingPrice (number), msrpPrice (number), obo (boolean), description, includes (string[]), specs ([{label,value}]), comps ([{source,price,condition,note}]).`;
+Reply concisely.
+- For direct single-value updates, append <listing_patch>{"askingPrice":950,"specs":[{"label":"RAM","value":"16GB"}]}</listing_patch> with ONLY changed fields from: title, brand, model, category, condition, conditionNotes, askingPrice, msrpPrice, obo, description, includes, specs ([{label,value}]), comps ([{source,price,condition,note}]).
+- When asked for options or to auto-fill remaining gaps, append <field_options>[{"field":"askingPrice","label":"Asking Price","options":[{"label":"Quick Sale","value":"$925 OBO","patch":{"askingPrice":925,"obo":true}},{"label":"Fair Slack","value":"$1,025 OBO","patch":{"askingPrice":1025,"obo":true}}],"refineTip":"How to verify or refine this field"}]</field_options> with valid JSON.`;
 }
 
 const VALID_CATEGORIES = new Set<TechCategory>([
@@ -244,10 +347,73 @@ const VALID_CONDITIONS = new Set<ItemCondition>([
   'parts',
 ]);
 
+function sanitizeListingPatch(parsed: unknown): ListingPatch | undefined {
+  if (!parsed || typeof parsed !== 'object') return undefined;
+  const obj = parsed as Record<string, unknown>;
+  const clean: ListingPatch = {};
+  if (typeof obj.title === 'string' && obj.title.trim()) clean.title = obj.title.trim();
+  if (typeof obj.brand === 'string' && obj.brand.trim()) clean.brand = obj.brand.trim();
+  if (typeof obj.model === 'string' && obj.model.trim()) clean.model = obj.model.trim();
+  if (typeof obj.category === 'string' && VALID_CATEGORIES.has(obj.category as TechCategory)) {
+    clean.category = obj.category as TechCategory;
+  }
+  if (typeof obj.condition === 'string' && VALID_CONDITIONS.has(obj.condition as ItemCondition)) {
+    clean.condition = obj.condition as ItemCondition;
+  }
+  if (typeof obj.conditionNotes === 'string') clean.conditionNotes = obj.conditionNotes.trim();
+  if (typeof obj.askingPrice === 'number' && obj.askingPrice > 0) {
+    clean.askingPrice = Math.round(obj.askingPrice);
+  }
+  if (typeof obj.msrpPrice === 'number' && obj.msrpPrice > 0) {
+    clean.msrpPrice = Math.round(obj.msrpPrice);
+  }
+  if (typeof obj.obo === 'boolean') clean.obo = obj.obo;
+  if (typeof obj.description === 'string' && obj.description.trim()) {
+    clean.description = obj.description.trim();
+  }
+  if (typeof obj.location === 'string' && obj.location.trim()) {
+    clean.location = obj.location.trim();
+  }
+  if (obj.pickupOrShip === 'local' || obj.pickupOrShip === 'ship' || obj.pickupOrShip === 'both') {
+    clean.pickupOrShip = obj.pickupOrShip;
+  }
+  if (Array.isArray(obj.includes)) {
+    const inc = obj.includes.filter((x: unknown): x is string => typeof x === 'string' && Boolean(x.trim()));
+    if (inc.length > 0) clean.includes = inc;
+  }
+  if (Array.isArray(obj.specs)) {
+    const sp = obj.specs
+      .filter((s: unknown) => s && typeof (s as { label?: string }).label === 'string')
+      .map((s: { label: string; value?: string }) => ({
+        label: s.label.trim(),
+        value: String(s.value ?? '').trim(),
+      }))
+      .filter((s: { label: string; value: string }) => s.label && s.value);
+    if (sp.length > 0) clean.specs = sp;
+  }
+  if (Array.isArray(obj.comps)) {
+    const cmps = obj.comps
+      .filter(
+        (c: unknown) =>
+          c && typeof (c as { price?: number }).price === 'number' && (c as { price: number }).price > 0
+      )
+      .map((c: { source?: string; price: number; condition?: string; note?: string }) => ({
+        source: String(c.source || 'Market Comp').trim(),
+        price: Math.round(c.price),
+        condition: c.condition ? String(c.condition) : undefined,
+        note: c.note ? String(c.note) : undefined,
+      }));
+    if (cmps.length > 0) clean.comps = cmps;
+  }
+
+  return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
 export function parseAgentReply(raw: string): {
   displayText: string;
   reasoning?: string;
   patch?: ListingPatch;
+  fieldOptions?: FieldOptionGroup[];
 } {
   let text = raw.trim();
   let reasoning: string | undefined;
@@ -268,74 +434,65 @@ export function parseAgentReply(raw: string): {
     const fence = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fence) jsonStr = fence[1].trim();
     try {
-      const parsed = JSON.parse(jsonStr);
-      if (parsed && typeof parsed === 'object') {
-        const clean: ListingPatch = {};
-        if (typeof parsed.title === 'string' && parsed.title.trim()) clean.title = parsed.title.trim();
-        if (typeof parsed.brand === 'string' && parsed.brand.trim()) clean.brand = parsed.brand.trim();
-        if (typeof parsed.model === 'string' && parsed.model.trim()) clean.model = parsed.model.trim();
-        if (typeof parsed.category === 'string' && VALID_CATEGORIES.has(parsed.category as TechCategory)) {
-          clean.category = parsed.category as TechCategory;
-        }
-        if (typeof parsed.condition === 'string' && VALID_CONDITIONS.has(parsed.condition as ItemCondition)) {
-          clean.condition = parsed.condition as ItemCondition;
-        }
-        if (typeof parsed.conditionNotes === 'string') clean.conditionNotes = parsed.conditionNotes.trim();
-        if (typeof parsed.askingPrice === 'number' && parsed.askingPrice > 0) {
-          clean.askingPrice = Math.round(parsed.askingPrice);
-        }
-        if (typeof parsed.msrpPrice === 'number' && parsed.msrpPrice > 0) {
-          clean.msrpPrice = Math.round(parsed.msrpPrice);
-        }
-        if (typeof parsed.obo === 'boolean') clean.obo = parsed.obo;
-        if (typeof parsed.description === 'string' && parsed.description.trim()) {
-          clean.description = parsed.description.trim();
-        }
-        if (typeof parsed.location === 'string' && parsed.location.trim()) {
-          clean.location = parsed.location.trim();
-        }
-        if (parsed.pickupOrShip === 'local' || parsed.pickupOrShip === 'ship' || parsed.pickupOrShip === 'both') {
-          clean.pickupOrShip = parsed.pickupOrShip;
-        }
-        if (Array.isArray(parsed.includes)) {
-          const inc = parsed.includes.filter((x: unknown) => typeof x === 'string' && x.trim());
-          if (inc.length > 0) clean.includes = inc;
-        }
-        if (Array.isArray(parsed.specs)) {
-          const sp = parsed.specs
-            .filter((s: unknown) => s && typeof (s as { label?: string }).label === 'string')
-            .map((s: { label: string; value?: string }) => ({
-              label: s.label.trim(),
-              value: String(s.value ?? '').trim(),
-            }))
-            .filter((s: { label: string; value: string }) => s.label && s.value);
-          if (sp.length > 0) clean.specs = sp;
-        }
-        if (Array.isArray(parsed.comps)) {
-          const cmps = parsed.comps
-            .filter((c: unknown) => c && typeof (c as { price?: number }).price === 'number' && (c as { price: number }).price > 0)
-            .map((c: { source?: string; price: number; condition?: string; note?: string }) => ({
-              source: String(c.source || 'Market Comp').trim(),
-              price: Math.round(c.price),
-              condition: c.condition ? String(c.condition) : undefined,
-              note: c.note ? String(c.note) : undefined,
-            }));
-          if (cmps.length > 0) clean.comps = cmps;
-        }
+      patch = sanitizeListingPatch(JSON.parse(jsonStr));
+    } catch {
+      // Ignore invalid JSON inside patch block
+    }
+  }
 
-        if (Object.keys(clean).length > 0) {
-          patch = clean;
+  let fieldOptions: FieldOptionGroup[] | undefined;
+  const optMatch = text.match(/<field_options>\s*([\s\S]*?)\s*<\/field_options>/i);
+  if (optMatch) {
+    text = text.replace(/<field_options>[\s\S]*?<\/field_options>/gi, '').trim();
+    let jsonStr = optMatch[1].trim();
+    const fence = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) jsonStr = fence[1].trim();
+    try {
+      const parsed = JSON.parse(jsonStr);
+      if (Array.isArray(parsed)) {
+        const groups: FieldOptionGroup[] = [];
+        for (const entry of parsed) {
+          if (!entry || typeof entry !== 'object') continue;
+          const label = String(entry.label || entry.field || '').trim();
+          const field = String(entry.field || label).trim();
+          if (!label) continue;
+          const options: FieldOptionChoice[] = [];
+          if (Array.isArray(entry.options)) {
+            for (const opt of entry.options) {
+              if (!opt || typeof opt !== 'object') continue;
+              const cleanPatch = sanitizeListingPatch(opt.patch);
+              if (!cleanPatch) continue;
+              options.push({
+                label: String(opt.label || opt.value || 'Option').trim(),
+                value: String(opt.value || opt.label || '').trim(),
+                patch: cleanPatch,
+              });
+            }
+          }
+          const refineTip =
+            typeof entry.refineTip === 'string' && entry.refineTip.trim()
+              ? entry.refineTip.trim()
+              : undefined;
+          if (options.length > 0 || refineTip) {
+            groups.push({ field, label, options, refineTip });
+          }
         }
+        if (groups.length > 0) fieldOptions = groups;
       }
     } catch {
-      // Ignore invalid JSON inside patch block; user still sees the text reply
+      // Ignore invalid field_options JSON
     }
   }
 
   return {
-    displayText: text || (patch ? 'I prepared listing updates below—review and apply whenever ready.' : raw),
+    displayText:
+      text ||
+      (patch || fieldOptions
+        ? 'I prepared options and updates below—pick what fits best or follow the refinement tips.'
+        : raw),
     reasoning,
     patch,
+    fieldOptions,
   };
 }
 

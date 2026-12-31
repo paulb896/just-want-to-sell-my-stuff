@@ -2267,9 +2267,9 @@ dialog::backdrop {
 .agent-chat-shell {
   display: flex;
   flex-direction: column;
-  height: min(640px, calc(100vh - 300px));
-  min-height: 440px;
-  max-width: 840px;
+  height: min(720px, calc(100vh - 260px));
+  min-height: 500px;
+  max-width: 860px;
   margin: 0 auto;
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -2380,6 +2380,283 @@ dialog::backdrop {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
+}
+
+/* Minimizable Live Listing Details & Gaps Drawer */
+.live-details-drawer {
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.live-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  flex-wrap: wrap;
+}
+
+.live-details-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  padding: 3px 4px;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.live-details-toggle:hover {
+  color: var(--accent-text);
+}
+
+.live-details-title {
+  font-family: var(--font-display);
+}
+
+.live-details-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.gap-count-pill,
+.gap-done-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.gap-count-pill {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.gap-done-pill {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.live-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 7px;
+  padding: 2px 14px 12px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.live-detail-chip {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.live-detail-chip.gap {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--warning) 52%, var(--border));
+  background: color-mix(in srgb, var(--warning-soft) 55%, var(--bg-surface));
+}
+
+.live-detail-chip.just-updated {
+  border-color: var(--success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 20%, transparent);
+}
+
+.live-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.live-detail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-ok-icon {
+  color: var(--success);
+  flex-shrink: 0;
+}
+
+.detail-gap-icon {
+  color: var(--warning);
+  flex-shrink: 0;
+}
+
+.updated-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.ask-gap-btn {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ask-gap-btn:hover:not(:disabled) {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.live-detail-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.missing-placeholder {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--warning);
+}
+
+/* Interactive Field Options & Refinement Guide Card */
+.field-options-card {
+  margin-top: 11px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--accent-2) 38%, var(--border));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field-options-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field-option-group {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field-option-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.field-option-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.field-option-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.option-choice-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.option-choice-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.option-choice-btn.applied {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.opt-choice-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.opt-choice-val {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.refine-tip-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.refine-tip-box svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.agent-auto-btn {
+  height: 42px;
+  padding: 0 12px;
+  flex-shrink: 0;
 }
 
 .agent-messages {
@@ -2836,7 +3113,7 @@ dialog::backdrop {
 /* Toast Notifications (Popover API + fallback) */
 .toast-region {
   position: fixed;
-  bottom: 18px;
+  bottom: 74px;
   right: 18px;
   display: flex;
   flex-direction: column;
@@ -2847,7 +3124,7 @@ dialog::backdrop {
 
 .toast-item {
   position: fixed;
-  inset: auto 18px 18px auto;
+  inset: auto 18px 74px auto;
   margin: 0;
   pointer-events: auto;
   display: inline-flex;

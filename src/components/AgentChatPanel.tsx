@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
+  AlertCircle,
   Bot,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Globe,
+  HelpCircle,
   Loader2,
   Mail,
   Plus,
@@ -15,13 +20,16 @@ import {
   Trash2,
   User,
   Wand2,
+  Zap,
 } from 'lucide-react';
 import { createId } from '../data/templates';
 import type { ListingItem } from '../types';
 import {
   absorbAgentConfigFromUrl,
+  buildAutoFillGapsPrompt,
   buildRemoteAgentPairUrl,
   detectLocalSetup,
+  getListingDetailAudit,
   parseAgentReply,
   saveAgentConfig,
   sendAgentChat,
@@ -169,12 +177,45 @@ export function AgentChatPanel({
   });
   const [checking, setChecking] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [detailsExpanded, setDetailsExpanded] = useState(true);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filledPatchRows, setFilledPatchRows] = useState<Record<string, boolean>>({});
+  const [recentlyUpdatedKeys, setRecentlyUpdatedKeys] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  const detailAudit = useMemo(() => getListingDetailAudit(item), [item]);
+  const missingGaps = useMemo(() => detailAudit.filter((d) => !d.filled), [detailAudit]);
+  const filledCount = detailAudit.length - missingGaps.length;
+
+  // Reset recently-updated highlights when switching to another listing
+  useEffect(() => {
+    setRecentlyUpdatedKeys({});
+  }, [item.id]);
+
+  const markPatchedKeys = (patch: ListingPatch) => {
+    const keys: Record<string, boolean> = {};
+    if (patch.title) keys.title = true;
+    if (patch.brand) keys.brand = true;
+    if (patch.model) keys.model = true;
+    if (patch.askingPrice) keys.askingPrice = true;
+    if (patch.msrpPrice) keys.msrpPrice = true;
+    if (patch.conditionNotes !== undefined) keys.conditionNotes = true;
+    if (patch.description) keys.description = true;
+    if (patch.includes?.length) keys.includes = true;
+    if (patch.comps?.length) keys.comps = true;
+    patch.specs?.forEach((s) => {
+      keys[`spec:${s.label}`] = true;
+    });
+    setRecentlyUpdatedKeys((prev) => ({ ...prev, ...keys }));
+  };
+
+  const applyPatchTracked = (patch: ListingPatch) => {
+    onApplyPatch(patch);
+    markPatchedKeys(patch);
+  };
 
   const availableOllamaModels = useMemo(() => {
     const merged = [
@@ -314,7 +355,7 @@ export function AgentChatPanel({
 
       const autoApplied = Boolean(parsed.patch && config.autoApply);
       if (autoApplied && parsed.patch) {
-        onApplyPatch(parsed.patch);
+        applyPatchTracked(parsed.patch);
       }
 
       const assistantMsg: ChatMessage = {
@@ -323,6 +364,7 @@ export function AgentChatPanel({
         content: parsed.displayText,
         reasoning: parsed.reasoning,
         patch: parsed.patch,
+        fieldOptions: parsed.fieldOptions,
         patchApplied: autoApplied,
         modelUsed,
         timestamp: new Date().toISOString(),
@@ -346,10 +388,15 @@ export function AgentChatPanel({
   };
 
   const handleApplyMessagePatch = (msgId: string, patch: ListingPatch) => {
-    onApplyPatch(patch);
+    applyPatchTracked(patch);
     onMessagesChange(
       messages.map((m) => (m.id === msgId ? { ...m, patchApplied: true } : m))
     );
+  };
+
+  const handleAutoFillGaps = () => {
+    const prompt = buildAutoFillGapsPrompt(item);
+    void handleSend(prompt);
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -647,6 +694,94 @@ export function AgentChatPanel({
         </div>
       )}
 
+      {/* Minimizable Live Listing Details & Gaps Drawer */}
+      <section className="live-details-drawer" aria-label="Live listing details and missing gaps">
+        <div className="live-details-head">
+          <button
+            type="button"
+            className="live-details-toggle"
+            aria-expanded={detailsExpanded}
+            onClick={() => setDetailsExpanded((v) => !v)}
+          >
+            {detailsExpanded ? (
+              <ChevronUp size={15} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={15} aria-hidden="true" />
+            )}
+            <span className="live-details-title">Live Listing Details</span>
+            <span className="live-details-count">
+              {filledCount}/{detailAudit.length} filled
+            </span>
+            {missingGaps.length > 0 ? (
+              <span className="gap-count-pill">
+                <AlertCircle size={11} aria-hidden="true" />
+                {missingGaps.length} gap{missingGaps.length === 1 ? '' : 's'}
+              </span>
+            ) : (
+              <span className="gap-done-pill">
+                <CheckCircle2 size={11} aria-hidden="true" /> Complete
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-xs btn-ai"
+            disabled={sending}
+            onClick={handleAutoFillGaps}
+            title="Ask your AI agent to fetch remaining missing details and return selectable options or refinement steps"
+          >
+            <Zap size={12} aria-hidden="true" />
+            {missingGaps.length > 0
+              ? `Auto-Fill ${missingGaps.length} Gap${missingGaps.length === 1 ? '' : 's'}`
+              : 'Auto-Refine Details'}
+          </button>
+        </div>
+
+        {detailsExpanded && (
+          <div className="live-details-grid">
+            {detailAudit.map((row) => {
+              const justUpdated = Boolean(recentlyUpdatedKeys[row.key]);
+              return (
+                <div
+                  key={row.key}
+                  className={`live-detail-chip${row.filled ? ' filled' : ' gap'}${justUpdated ? ' just-updated' : ''}`}
+                >
+                  <div className="live-detail-top">
+                    <span className="live-detail-label">
+                      {row.filled ? (
+                        <CheckCircle2 size={12} aria-hidden="true" className="detail-ok-icon" />
+                      ) : (
+                        <AlertCircle size={12} aria-hidden="true" className="detail-gap-icon" />
+                      )}
+                      {row.label}
+                    </span>
+                    {justUpdated && <span className="updated-badge">Updated</span>}
+                    {!row.filled && (
+                      <button
+                        type="button"
+                        className="ask-gap-btn"
+                        disabled={sending}
+                        onClick={() =>
+                          void handleSend(
+                            `Help me fill in the missing "${row.label}" detail for this item. Provide 2-3 likely options in <field_options> or clear instructions on how to find/verify it.`
+                          )
+                        }
+                      >
+                        Ask AI
+                      </button>
+                    )}
+                  </div>
+                  <div className="live-detail-val">
+                    {row.filled ? row.value : <span className="missing-placeholder">Needs detail</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Messages Feed */}
       <div className="agent-messages">
         {messages.length === 0 ? (
@@ -692,6 +827,71 @@ export function AgentChatPanel({
                     )}
                     <div className="chat-text">{msg.content}</div>
 
+                    {msg.fieldOptions && msg.fieldOptions.length > 0 && (
+                      <div className="field-options-card">
+                        <div className="chat-patch-head">
+                          <span>
+                            <Zap size={13} aria-hidden="true" /> Options &amp; Refinement Guide
+                          </span>
+                        </div>
+                        <div className="field-options-groups">
+                          {msg.fieldOptions.map((group, gIdx) => (
+                            <div key={`${group.field}-${gIdx}`} className="field-option-group">
+                              <div className="field-option-group-head">
+                                <strong>{group.label}</strong>
+                                <button
+                                  type="button"
+                                  className="btn-link-toggle"
+                                  onClick={() =>
+                                    setInput(`Help me refine "${group.label}": `)
+                                  }
+                                >
+                                  Refine in chat
+                                </button>
+                              </div>
+                              {group.options.length > 0 && (
+                                <div className="field-option-pills">
+                                  {group.options.map((opt, oIdx) => {
+                                    const optKey = `${msg.id}:opt:${gIdx}:${oIdx}`;
+                                    const applied = Boolean(filledPatchRows[optKey]);
+                                    return (
+                                      <button
+                                        key={optKey}
+                                        type="button"
+                                        className={`option-choice-btn${applied ? ' applied' : ''}`}
+                                        onClick={() => {
+                                          applyPatchTracked(opt.patch);
+                                          setFilledPatchRows((prev) => ({ ...prev, [optKey]: true }));
+                                        }}
+                                      >
+                                        <span className="opt-choice-title">
+                                          {applied ? (
+                                            <Check size={12} aria-hidden="true" />
+                                          ) : (
+                                            <Plus size={12} aria-hidden="true" />
+                                          )}
+                                          {opt.label}
+                                        </span>
+                                        {opt.value && opt.value !== opt.label && (
+                                          <span className="opt-choice-val">{opt.value}</span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {group.refineTip && (
+                                <div className="refine-tip-box">
+                                  <HelpCircle size={13} aria-hidden="true" />
+                                  <span>{group.refineTip}</span>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {msg.patch && patchRows.length > 0 && (
                       <div className="chat-patch-card">
                         <div className="chat-patch-head">
@@ -725,7 +925,7 @@ export function AgentChatPanel({
                                   type="button"
                                   className={`btn btn-xs ${isDone ? 'btn-filled' : 'btn-ghost'}`}
                                   onClick={() => {
-                                    onApplyPatch(row.partial);
+                                    applyPatchTracked(row.partial);
                                     setFilledPatchRows((prev) => ({ ...prev, [rowKey]: true }));
                                   }}
                                 >
@@ -788,6 +988,20 @@ export function AgentChatPanel({
 
       {/* Composer */}
       <form className="agent-composer" onSubmit={handleSubmit}>
+        <button
+          type="button"
+          className="btn btn-ai agent-auto-btn"
+          disabled={sending}
+          onClick={handleAutoFillGaps}
+          title={
+            missingGaps.length > 0
+              ? `Auto-fetch options & refinement instructions for ${missingGaps.length} remaining gap(s)`
+              : 'Ask agent for refinement options across your listing'
+          }
+        >
+          <Zap size={15} aria-hidden="true" />
+          <span>Auto</span>
+        </button>
         <textarea
           rows={2}
           aria-label="Message your local AI agent"
