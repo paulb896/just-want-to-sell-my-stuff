@@ -1,9 +1,12 @@
 import type { ListingItem, PriceComp } from '../types';
 
+export type CompLinkGroup = 'sold' | 'p2p' | 'canada' | 'retail';
+
 export interface CompSearchLink {
   id: string;
   name: string;
   badge: string;
+  group: CompLinkGroup;
   url: string;
   description: string;
 }
@@ -31,51 +34,148 @@ export function buildSearchQuery(item: ListingItem): string {
 export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
   const rawQuery = buildSearchQuery(item) || 'used tech';
   const q = encodeURIComponent(rawQuery);
+  const kijijiSlug = encodeURIComponent(
+    rawQuery
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'tech'
+  );
 
   const links: CompSearchLink[] = [
     {
-      id: 'ebay-sold',
-      name: 'eBay Sold',
-      badge: 'Best Comp',
-      url: `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`,
-      description: 'Recently completed & sold listings (actual market value)',
+      id: 'ebay-sold-ca',
+      name: 'eBay.ca Sold',
+      badge: 'Sold • CA',
+      group: 'canada',
+      url: `https://www.ebay.ca/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`,
+      description: 'Completed & sold Canadian listings (actual CAD market value)',
     },
     {
-      id: 'swappa',
-      name: 'Swappa',
-      badge: 'Tech',
-      url: `https://swappa.com/search?q=${q}`,
-      description: 'Verified used laptops, phones, tablets & consoles',
+      id: 'ebay-sold-us',
+      name: 'eBay.com Sold',
+      badge: 'Sold • US',
+      group: 'sold',
+      url: `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`,
+      description: 'High-volume US completed & sold listings',
+    },
+    {
+      id: 'canadian-hardwareswap',
+      name: 'r/CanadianHardwareSwap',
+      badge: 'P2P • CA',
+      group: 'canada',
+      url: `https://www.reddit.com/r/CanadianHardwareSwap/search/?q=${q}&restrict_sr=1&sort=new`,
+      description: 'Canadian peer-to-peer tech prices (closest to local/Slack)',
     },
     {
       id: 'hardwareswap',
       name: 'r/hardwareswap',
-      badge: 'Reddit',
+      badge: 'P2P • US',
+      group: 'p2p',
       url: `https://www.reddit.com/r/hardwareswap/search/?q=${q}&restrict_sr=1&sort=new`,
-      description: 'Enthusiast peer-to-peer tech prices (closest to Slack)',
+      description: 'Large enthusiast peer-to-peer tech marketplace',
+    },
+    {
+      id: 'fb-marketplace',
+      name: 'FB Marketplace',
+      badge: 'Local',
+      group: 'p2p',
+      url: `https://www.facebook.com/marketplace/search/?query=${q}`,
+      description: 'Local pickup asking prices in your area',
+    },
+    {
+      id: 'kijiji-ca',
+      name: 'Kijiji Canada',
+      badge: 'Local • CA',
+      group: 'canada',
+      url: `https://www.kijiji.ca/b-buy-sell/canada/${kijijiSlug}/k0c10l0`,
+      description: 'Canadian local classifieds asking prices',
+    },
+    {
+      id: 'swappa',
+      name: 'Swappa',
+      badge: 'Verified Tech',
+      group: 'sold',
+      url: `https://swappa.com/search?q=${q}`,
+      description: 'Verified used laptops, phones, tablets & consoles',
     },
     {
       id: 'pricecharting',
       name: 'PriceCharting',
       badge: 'Gaming',
+      group: 'sold',
       url: `https://www.pricecharting.com/search-products?q=${q}&type=prices`,
-      description: 'Loose / CIB / New historical prices for game systems',
+      description: 'Historical Loose / CIB / New prices for consoles & games',
+    },
+    {
+      id: 'mercari-sold',
+      name: 'Mercari Sold',
+      badge: 'Sold',
+      group: 'sold',
+      url: `https://www.mercari.com/search/?keyword=${q}&itemStatuses=2`,
+      description: 'Completed peer-to-peer electronics & gaming sales',
+    },
+    {
+      id: 'backmarket',
+      name: 'Back Market',
+      badge: 'Refurb',
+      group: 'retail',
+      url: `https://www.backmarket.com/en-us/search?q=${q}`,
+      description: 'Warranty-backed refurbished retail ceiling reference',
+    },
+    {
+      id: 'bestbuy-ca',
+      name: 'Best Buy CA',
+      badge: 'Retail • CA',
+      group: 'canada',
+      url: `https://www.bestbuy.ca/en-ca/search?search=${q}`,
+      description: 'Current Canadian retail & Geek Squad open-box ceiling',
     },
     {
       id: 'amazon-used',
       name: 'Amazon Used',
       badge: 'Retail Ref',
+      group: 'retail',
       url: `https://www.amazon.com/s?k=${q}&rh=p_n_condition-type%3A2224373011`,
-      description: 'Renewed / used retail ceiling reference',
+      description: 'Amazon Renewed & used retail price ceiling',
     },
   ];
 
-  // Prioritize PriceCharting higher for game consoles
+  // Category-specific specialist sources
+  if (item.category === 'component' || item.category === 'laptop') {
+    links.splice(4, 0, {
+      id: 'jawa',
+      name: 'Jawa.gg',
+      badge: 'PC Gaming',
+      group: 'p2p',
+      url: `https://www.jawa.gg/shop/search?q=${q}`,
+      description: 'Dedicated PC gaming hardware, GPUs & gaming laptops',
+    });
+  } else if (item.category === 'peripheral') {
+    links.splice(4, 0, {
+      id: 'mechmarket',
+      name: 'r/mechmarket',
+      badge: 'Keyboards',
+      group: 'p2p',
+      url: `https://www.reddit.com/r/mechmarket/search/?q=${q}&restrict_sr=1&sort=new`,
+      description: 'Mechanical keyboards, switches & enthusiast desk gear',
+    });
+  } else if (item.category === 'audio-video') {
+    links.splice(4, 0, {
+      id: 'reverb',
+      name: 'Reverb',
+      badge: 'Audio',
+      group: 'sold',
+      url: `https://reverb.com/marketplace?query=${q}`,
+      description: 'Used pro audio, headphones, mics & studio gear',
+    });
+  }
+
+  // Prioritize PriceCharting near the top for game consoles
   if (item.category === 'console') {
     const pcIdx = links.findIndex((l) => l.id === 'pricecharting');
-    if (pcIdx > 1) {
+    if (pcIdx > 2) {
       const [pc] = links.splice(pcIdx, 1);
-      links.splice(1, 0, pc);
+      links.splice(2, 0, pc);
     }
   }
 

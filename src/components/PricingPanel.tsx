@@ -16,6 +16,7 @@ import {
   ebayEquivalentForNet,
   formatCurrency,
   getCompSearchLinks,
+  type CompLinkGroup,
 } from '../utils/pricing';
 
 interface PricingPanelProps {
@@ -25,15 +26,33 @@ interface PricingPanelProps {
   onToast: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-const COMP_SOURCES = ['eBay Sold', 'Swappa', 'r/hardwareswap', 'PriceCharting', 'Facebook Marketplace', 'Amazon Used', 'Other'];
+const COMP_SOURCES = [
+  'eBay.ca Sold',
+  'eBay.com Sold',
+  'r/CanadianHardwareSwap',
+  'r/hardwareswap',
+  'Facebook Marketplace',
+  'Kijiji',
+  'Swappa',
+  'PriceCharting',
+  'Mercari Sold',
+  'Jawa.gg',
+  'Back Market',
+  'Best Buy Open-Box',
+  'Amazon Used',
+  'Other',
+];
 
 export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanelProps) {
-  const [source, setSource] = useState('eBay Sold');
+  const [source, setSource] = useState('eBay.ca Sold');
+  const [sourceFilter, setSourceFilter] = useState<'all' | CompLinkGroup>('all');
   const [priceInput, setPriceInput] = useState('');
   const [conditionInput, setConditionInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
 
   const searchLinks = getCompSearchLinks(item);
+  const visibleLinks =
+    sourceFilter === 'all' ? searchLinks : searchLinks.filter((l) => l.group === sourceFilter);
   const queryPreview = buildSearchQuery(item);
   const stats = computePriceStats(item.comps);
   const ebayNetEq = item.askingPrice ? ebayEquivalentForNet(item.askingPrice) : 0;
@@ -161,16 +180,36 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
       <section className="card">
         <div className="card-head">
           <div>
-            <h2 className="card-title">Gather Market Comps</h2>
+            <h2 className="card-title">Gather Market Comps ({searchLinks.length} Sources)</h2>
             <p className="card-desc">
               One-click searches pre-filled for{' '}
-              <strong className="mono-inline">{queryPreview || 'your item'}</strong> — check sold prices, then log 2–3 below.
+              <strong className="mono-inline">{queryPreview || 'your item'}</strong> — compare sold, local P2P, and refurb prices.
             </p>
+          </div>
+          <div className="status-filter-row" role="group" aria-label="Filter price sources">
+            {(
+              [
+                ['all', 'All'],
+                ['canada', 'Canada'],
+                ['sold', 'Sold'],
+                ['p2p', 'Local / P2P'],
+                ['retail', 'Refurb'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`filter-pill${sourceFilter === id ? ' active' : ''}`}
+                onClick={() => setSourceFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
         <div className="comp-links-grid">
-          {searchLinks.map((link) => (
+          {visibleLinks.map((link) => (
             <a
               key={link.id}
               href={link.url}
