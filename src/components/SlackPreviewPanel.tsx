@@ -144,53 +144,61 @@ export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPrevie
 
       <div className="preview-body">
         {format === 'slack' && !showRaw ? (
-          <div className="slack-mock">
-            <div className="slack-avatar" aria-hidden="true">
-              TS
-              <span className="slack-presence-dot" />
+          <div className="slack-window-frame">
+            <div className="slack-window-bar" aria-hidden="true">
+              <span className="slack-window-channel">
+                <Hash size={12} /> for-sale
+              </span>
+              <span className="slack-window-hint">Live preview</span>
             </div>
-            <div className="slack-msg-col">
-              <div className="slack-msg-meta">
-                <strong>You</strong>
-                <span className="slack-time">Just now</span>
+            <div className="slack-mock">
+              <div className="slack-avatar" aria-hidden="true">
+                TS
+                <span className="slack-presence-dot" />
               </div>
-              <div className="slack-msg-content">
-                {formattedText.split('\n').map((line, idx) =>
-                  line.trim() === '' ? (
-                    <div key={idx} className="slack-spacer" />
-                  ) : line.startsWith('• ') ? (
-                    <p key={idx} className="slack-line slack-bullet-line">
-                      <span className="slack-bullet-dot" aria-hidden="true">
-                        •
-                      </span>
-                      <span>{renderSlackInline(line.slice(2))}</span>
-                    </p>
-                  ) : (
-                    <p key={idx} className="slack-line">
-                      {renderSlackInline(line)}
-                    </p>
-                  )
-                )}
-              </div>
-
-              {item.images.length > 0 && (
-                <div
-                  className={`slack-attachments${item.images.length === 1 ? ' slack-attachments-single' : ''}`}
-                >
-                  {item.images.slice(0, 4).map((img, i) => (
-                    <div key={img.id} className="slack-att-thumb">
-                      <img src={img.dataUrl} alt={img.caption || `Attachment ${i + 1}`} />
-                    </div>
-                  ))}
-                  {item.images.length > 4 && (
-                    <span className="slack-att-more">+{item.images.length - 4} more photos</span>
+              <div className="slack-msg-col">
+                <div className="slack-msg-meta">
+                  <strong>You</strong>
+                  <span className="slack-time">Just now</span>
+                </div>
+                <div className="slack-msg-content">
+                  {formattedText.split('\n').map((line, idx) =>
+                    line.trim() === '' ? (
+                      <div key={idx} className="slack-spacer" />
+                    ) : line.startsWith('• ') ? (
+                      <p key={idx} className="slack-line slack-bullet-line">
+                        <span className="slack-bullet-dot" aria-hidden="true">
+                          •
+                        </span>
+                        <span>{renderSlackInline(line.slice(2))}</span>
+                      </p>
+                    ) : (
+                      <p key={idx} className="slack-line">
+                        {renderSlackInline(line)}
+                      </p>
+                    )
                   )}
                 </div>
-              )}
 
-              <div className="slack-reactions" aria-hidden="true">
-                <span className="slack-reaction">🔥 2</span>
-                <span className="slack-reaction">👀 3</span>
+                {item.images.length > 0 && (
+                  <div
+                    className={`slack-attachments${item.images.length === 1 ? ' slack-attachments-single' : ''}`}
+                  >
+                    {item.images.slice(0, 4).map((img, i) => (
+                      <div key={img.id} className="slack-att-thumb">
+                        <img src={img.dataUrl} alt={img.caption || `Attachment ${i + 1}`} />
+                      </div>
+                    ))}
+                    {item.images.length > 4 && (
+                      <span className="slack-att-more">+{item.images.length - 4} more photos</span>
+                    )}
+                  </div>
+                )}
+
+                <div className="slack-reactions" aria-hidden="true">
+                  <span className="slack-reaction">🔥 2</span>
+                  <span className="slack-reaction">👀 3</span>
+                </div>
               </div>
             </div>
           </div>

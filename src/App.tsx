@@ -770,42 +770,42 @@ export function App() {
                 </div>
 
                 {readiness && (
-                  <div className="readiness-bar" aria-label="Listing readiness checklist">
-                    <div className="readiness-meter">
+                  <>
+                    <div className="readiness-bar" aria-label="Listing readiness checklist">
                       <span className="readiness-label">
                         {readiness.doneCount === readiness.total ? (
                           <strong className="readiness-complete">Ready to post</strong>
                         ) : (
                           <>
-                            Readiness <strong>{readiness.doneCount}/{readiness.total}</strong>
+                            Checklist <strong>{readiness.doneCount}/{readiness.total}</strong>
                           </>
                         )}
                       </span>
-                      <div className="readiness-track" aria-hidden="true">
-                        <div
-                          className="readiness-fill"
-                          style={{ width: `${readiness.pct}%` }}
-                        />
+                      <div className="readiness-pills">
+                        {readiness.checks.map((chk) => (
+                          <button
+                            key={chk.key}
+                            type="button"
+                            className={`readiness-pill${chk.done ? ' done' : ''}`}
+                            onClick={() => setActiveTab(chk.tab)}
+                          >
+                            {chk.done ? (
+                              <CheckCircle2 size={11} aria-hidden="true" />
+                            ) : (
+                              <Circle size={11} aria-hidden="true" />
+                            )}
+                            {chk.label}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                    <div className="readiness-pills">
-                      {readiness.checks.map((chk) => (
-                        <button
-                          key={chk.key}
-                          type="button"
-                          className={`readiness-pill${chk.done ? ' done' : ''}`}
-                          onClick={() => setActiveTab(chk.tab)}
-                        >
-                          {chk.done ? (
-                            <CheckCircle2 size={11} aria-hidden="true" />
-                          ) : (
-                            <Circle size={11} aria-hidden="true" />
-                          )}
-                          {chk.label}
-                        </button>
-                      ))}
+                    <div className="hero-progress-edge" aria-hidden="true">
+                      <div
+                        className="hero-progress-edge-fill"
+                        style={{ width: `${readiness.pct}%` }}
+                      />
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
 
