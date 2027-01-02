@@ -1,4 +1,4 @@
-import type { ListingItem, PriceComp } from '../types';
+import type { CompRecency, ListingItem, MarketCondition, PriceComp } from '../types';
 
 export type CompLinkGroup = 'sold' | 'p2p' | 'canada' | 'retail';
 
@@ -11,15 +11,71 @@ export interface CompSearchLink {
   description: string;
 }
 
+export interface MarketSignal {
+  id: string;
+  label: string;
+  detail: string;
+  suggestedCondition: MarketCondition;
+}
+
 export interface PriceStats {
   count: number;
   min: number;
   max: number;
   avg: number;
   median: number;
+  weightedMarket: number;
+  recentCount: number;
+  trendPct: number | null;
+  suggestedFirmPrice: number;
   suggestedSlackPrice: number;
   suggestedQuickSale: number;
 }
+
+export const RECENCY_OPTIONS: Array<{ id: CompRecency; label: string; short: string; weight: number }> = [
+  { id: '7d', label: 'Last 7 days', short: '7d', weight: 1.45 },
+  { id: '30d', label: 'Last 30 days', short: '30d', weight: 1.15 },
+  { id: '90d', label: '1–3 months ago', short: '90d', weight: 0.8 },
+  { id: 'older', label: 'Older (3m+)', short: '3m+', weight: 0.5 },
+];
+
+export const MARKET_CONDITIONS: Array<{
+  id: MarketCondition;
+  label: string;
+  short: string;
+  hint: string;
+  slackMultiplier: number;
+  firmMultiplier: number;
+  quickMultiplier: number;
+}> = [
+  {
+    id: 'tight',
+    label: 'Tight Supply / Rising',
+    short: 'Tight Supply',
+    hint: 'Memory, SSD, GPU, or high-RAM shortage — prices trending up, hold closer to recent sold comps',
+    firmMultiplier: 1.03,
+    slackMultiplier: 0.96,
+    quickMultiplier: 0.89,
+  },
+  {
+    id: 'normal',
+    label: 'Normal Market',
+    short: 'Normal',
+    hint: 'Balanced used supply — standard ~9% coworker Slack discount vs eBay sold',
+    firmMultiplier: 0.97,
+    slackMultiplier: 0.91,
+    quickMultiplier: 0.83,
+  },
+  {
+    id: 'soft',
+    label: 'High Supply / Soft',
+    short: 'Soft',
+    hint: 'Abundant listings or newer gen out — sharper discount to move quickly',
+    firmMultiplier: 0.92,
+    slackMultiplier: 0.85,
+    quickMultiplier: 0.76,
+  },
+];
 
 export function buildSearchQuery(item: ListingItem): string {
   const parts: string[] = [];
@@ -45,34 +101,34 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
     {
       id: 'ebay-sold-ca',
       name: 'eBay.ca Sold',
-      badge: 'Sold • CA',
+      badge: 'Recent • CA',
       group: 'canada',
       url: `https://www.ebay.ca/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`,
-      description: 'Completed & sold Canadian listings (actual CAD market value)',
+      description: 'Most recently ended Canadian sold listings first',
     },
     {
       id: 'ebay-sold-us',
       name: 'eBay.com Sold',
-      badge: 'Sold • US',
+      badge: 'Recent • US',
       group: 'sold',
       url: `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`,
-      description: 'High-volume US completed & sold listings',
+      description: 'Most recently ended US sold listings first',
     },
     {
       id: 'canadian-hardwareswap',
       name: 'r/CanadianHardwareSwap',
-      badge: 'P2P • CA',
+      badge: 'Past Month • CA',
       group: 'canada',
-      url: `https://www.reddit.com/r/CanadianHardwareSwap/search/?q=${q}&restrict_sr=1&sort=new`,
-      description: 'Canadian peer-to-peer tech prices (closest to local/Slack)',
+      url: `https://www.reddit.com/r/CanadianHardwareSwap/search/?q=${q}&restrict_sr=1&sort=new&t=month`,
+      description: 'Recent Canadian peer-to-peer tech prices (past 30 days)',
     },
     {
       id: 'hardwareswap',
       name: 'r/hardwareswap',
-      badge: 'P2P • US',
+      badge: 'Past Month • US',
       group: 'p2p',
-      url: `https://www.reddit.com/r/hardwareswap/search/?q=${q}&restrict_sr=1&sort=new`,
-      description: 'Large enthusiast peer-to-peer tech marketplace',
+      url: `https://www.reddit.com/r/hardwareswap/search/?q=${q}&restrict_sr=1&sort=new&t=month`,
+      description: 'Recent enthusiast peer-to-peer tech prices (past 30 days)',
     },
     {
       id: 'fb-marketplace',
@@ -80,7 +136,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Local',
       group: 'p2p',
       url: `https://www.facebook.com/marketplace/search/?query=${q}`,
-      description: 'Local pickup asking prices in your area',
+      description: 'Current local pickup asking prices in your area',
     },
     {
       id: 'kijiji-ca',
@@ -88,7 +144,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Local • CA',
       group: 'canada',
       url: `https://www.kijiji.ca/b-buy-sell/canada/${kijijiSlug}/k0c10l0`,
-      description: 'Canadian local classifieds asking prices',
+      description: 'Current Canadian local classifieds asking prices',
     },
     {
       id: 'swappa',
@@ -96,7 +152,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Verified Tech',
       group: 'sold',
       url: `https://swappa.com/search?q=${q}`,
-      description: 'Verified used laptops, phones, tablets & consoles',
+      description: 'Current verified used laptops, phones, tablets & consoles',
     },
     {
       id: 'pricecharting',
@@ -104,7 +160,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Gaming',
       group: 'sold',
       url: `https://www.pricecharting.com/search-products?q=${q}&type=prices`,
-      description: 'Historical Loose / CIB / New prices for consoles & games',
+      description: 'Recent Loose / CIB / New trend charts for consoles & games',
     },
     {
       id: 'mercari-sold',
@@ -120,7 +176,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Refurb',
       group: 'retail',
       url: `https://www.backmarket.com/en-us/search?q=${q}`,
-      description: 'Warranty-backed refurbished retail ceiling reference',
+      description: 'Warranty-backed refurbished retail benchmark',
     },
     {
       id: 'bestbuy-ca',
@@ -128,7 +184,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Retail • CA',
       group: 'canada',
       url: `https://www.bestbuy.ca/en-ca/search?search=${q}`,
-      description: 'Current Canadian retail & Geek Squad open-box ceiling',
+      description: 'Current Canadian retail & open-box replacement cost',
     },
     {
       id: 'amazon-used',
@@ -136,7 +192,7 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       badge: 'Retail Ref',
       group: 'retail',
       url: `https://www.amazon.com/s?k=${q}&rh=p_n_condition-type%3A2224373011`,
-      description: 'Amazon Renewed & used retail price ceiling',
+      description: 'Current Amazon Renewed & used retail replacement cost',
     },
   ];
 
@@ -145,19 +201,19 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
     links.splice(4, 0, {
       id: 'jawa',
       name: 'Jawa.gg',
-      badge: 'PC Gaming',
+      badge: 'PC Hardware',
       group: 'p2p',
       url: `https://www.jawa.gg/shop/search?q=${q}`,
-      description: 'Dedicated PC gaming hardware, GPUs & gaming laptops',
+      description: 'Dedicated PC hardware, GPUs, RAM & gaming laptops',
     });
   } else if (item.category === 'peripheral') {
     links.splice(4, 0, {
       id: 'mechmarket',
       name: 'r/mechmarket',
-      badge: 'Keyboards',
+      badge: 'Past Month',
       group: 'p2p',
-      url: `https://www.reddit.com/r/mechmarket/search/?q=${q}&restrict_sr=1&sort=new`,
-      description: 'Mechanical keyboards, switches & enthusiast desk gear',
+      url: `https://www.reddit.com/r/mechmarket/search/?q=${q}&restrict_sr=1&sort=new&t=month`,
+      description: 'Recent mechanical keyboards & desk gear sales (past 30 days)',
     });
   } else if (item.category === 'audio-video') {
     links.splice(4, 0, {
@@ -182,36 +238,172 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
   return links;
 }
 
-export function computePriceStats(comps: PriceComp[]): PriceStats | null {
-  const valid = comps
-    .map((c) => c.price)
-    .filter((p) => Number.isFinite(p) && p > 0)
-    .sort((a, b) => a - b);
+/**
+ * Inspects item title, specs, and category for supply-constrained hardware
+ * (DRAM/DDR5/high RAM, high-capacity NVMe/SSD, discrete high-VRAM GPUs, workstation Apple Silicon)
+ * where replacement costs have risen and recent comps matter more than historical depreciation.
+ */
+export function detectMarketSignals(item: ListingItem): MarketSignal[] {
+  const haystack = [
+    item.title,
+    item.brand,
+    item.model,
+    item.description,
+    ...item.specs.map((s) => `${s.label} ${s.value}`),
+  ]
+    .join(' ')
+    .toLowerCase();
 
-  if (valid.length === 0) return null;
+  const signals: MarketSignal[] = [];
 
-  const min = valid[0];
-  const max = valid[valid.length - 1];
-  const sum = valid.reduce((acc, v) => acc + v, 0);
-  const avg = Math.round(sum / valid.length);
+  if (
+    /\b(ddr5|ddr4|so-?dimm|dimm|ecc ram|ram kit|memory kit)\b/.test(haystack) ||
+    /\b(32\s*gb|36\s*gb|48\s*gb|64\s*gb|96\s*gb|128\s*gb)\b.*(ram|memory|unified|ddr)/.test(haystack) ||
+    /(ram|memory|unified).*\b(32\s*gb|36\s*gb|48\s*gb|64\s*gb|96\s*gb|128\s*gb)\b/.test(haystack)
+  ) {
+    signals.push({
+      id: 'memory-tight',
+      label: 'Memory / High-RAM Premium',
+      detail:
+        'DRAM and high-memory configs have seen upward price pressure from chip/memory shortages. Prioritize last-30-day sold comps over older depreciation estimates.',
+      suggestedCondition: 'tight',
+    });
+  }
 
-  const mid = Math.floor(valid.length / 2);
+  if (
+    /\b(rtx\s*(3090|4070|4080|4090|5070|5080|5090)|rx\s*(7900|9070)|radeon\s*pro|quadro|m[2-5]\s*(max|ultra))\b/.test(
+      haystack
+    ) ||
+    /\b(12\s*gb|16\s*gb|20\s*gb|24\s*gb|32\s*gb)\s*vram\b/.test(haystack)
+  ) {
+    signals.push({
+      id: 'gpu-silicon-tight',
+      label: 'High-VRAM GPU / Silicon Demand',
+      detail:
+        'High-VRAM GPUs and workstation chips hold elevated resale value during supply constraints — check recent sold listings before discounting.',
+      suggestedCondition: 'tight',
+    });
+  }
+
+  if (
+    /\b(nvme|m\.2|pcie\s*gen\s*[45]|ssd)\b/.test(haystack) &&
+    /\b(2\s*tb|4\s*tb|8\s*tb)\b/.test(haystack)
+  ) {
+    signals.push({
+      id: 'nand-ssd-tight',
+      label: 'High-Capacity SSD / NAND',
+      detail:
+        '2TB+ NVMe/SSD pricing has firmed up with NAND supply tightening; factor replacement cost into your asking price.',
+      suggestedCondition: 'tight',
+    });
+  }
+
+  if (item.category === 'console' && /\b(oled|pro|limited|edition|unpatched|mod|cfw)\b/.test(haystack)) {
+    signals.push({
+      id: 'console-variant',
+      label: 'Specialty Console Variant',
+      detail:
+        'Higher-demand console editions hold stronger floor prices — verify recent 30-day sold trends on PriceCharting and eBay Sold.',
+      suggestedCondition: 'normal',
+    });
+  }
+
+  return signals;
+}
+
+function getSourceWeight(source: string): number {
+  const s = source.toLowerCase();
+  if (s.includes('sold') || s.includes('pricecharting') || s.includes('swappa')) return 1.25;
+  if (s.includes('hardwareswap') || s.includes('mechmarket') || s.includes('jawa') || s.includes('reverb')) {
+    return 1.15;
+  }
+  if (s.includes('facebook') || s.includes('kijiji')) return 0.9;
+  if (s.includes('amazon') || s.includes('best buy') || s.includes('back market')) return 0.78;
+  return 1.0;
+}
+
+function getRecencyWeight(comp: PriceComp): number {
+  if (comp.recency) {
+    const found = RECENCY_OPTIONS.find((r) => r.id === comp.recency);
+    if (found) return found.weight;
+  }
+  // Infer recency from dateAdded when comp.recency isn't explicitly set
+  const ageDays = Math.max(0, (Date.now() - new Date(comp.dateAdded).getTime()) / (1000 * 60 * 60 * 24));
+  if (ageDays <= 14) return 1.3;
+  if (ageDays <= 45) return 1.1;
+  if (ageDays <= 90) return 0.85;
+  return 0.6;
+}
+
+function isRecentComp(comp: PriceComp): boolean {
+  if (comp.recency === '7d' || comp.recency === '30d') return true;
+  if (comp.recency === '90d' || comp.recency === 'older') return false;
+  const ageDays = (Date.now() - new Date(comp.dateAdded).getTime()) / (1000 * 60 * 60 * 24);
+  return ageDays <= 35;
+}
+
+export function computePriceStats(
+  comps: PriceComp[],
+  marketCondition: MarketCondition = 'normal'
+): PriceStats | null {
+  const validComps = comps.filter((c) => Number.isFinite(c.price) && c.price > 0);
+  if (validComps.length === 0) return null;
+
+  const prices = validComps.map((c) => c.price).sort((a, b) => a - b);
+  const min = prices[0];
+  const max = prices[prices.length - 1];
+  const avg = Math.round(prices.reduce((acc, v) => acc + v, 0) / prices.length);
+
+  const mid = Math.floor(prices.length / 2);
   const median =
-    valid.length % 2 === 0
-      ? Math.round((valid[mid - 1] + valid[mid]) / 2)
-      : Math.round(valid[mid]);
+    prices.length % 2 === 0
+      ? Math.round((prices[mid - 1] + prices[mid]) / 2)
+      : Math.round(prices[mid]);
 
-  // Slack / coworker price: ~10% under market median (you save ~13.25% eBay fee + shipping hassle)
+  // Recency + source reliability weighted market value
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const comp of validComps) {
+    const w = getRecencyWeight(comp) * getSourceWeight(comp.source);
+    weightedSum += comp.price * w;
+    totalWeight += w;
+  }
+  const weightedMarket = Math.round(weightedSum / (totalWeight || 1));
+
+  // Compare recent (7d/30d) comps against older (90d/older) comps to detect price direction
+  const recentComps = validComps.filter(isRecentComp);
+  const olderComps = validComps.filter((c) => !isRecentComp(c));
+  let trendPct: number | null = null;
+  if (recentComps.length > 0 && olderComps.length > 0) {
+    const recentAvg = recentComps.reduce((s, c) => s + c.price, 0) / recentComps.length;
+    const olderAvg = olderComps.reduce((s, c) => s + c.price, 0) / olderComps.length;
+    if (olderAvg > 0) {
+      trendPct = Math.round(((recentAvg - olderAvg) / olderAvg) * 100);
+    }
+  }
+
+  // Apply market condition multipliers anchored to the recency-weighted market figure
+  const conditionMeta =
+    MARKET_CONDITIONS.find((m) => m.id === marketCondition) ?? MARKET_CONDITIONS[1];
+
+  // If recent comps themselves show a strong upward trend (>5%), give a gentle additional lift
+  const trendBoost = trendPct != null && trendPct >= 5 ? 1 + Math.min(trendPct, 15) * 0.0025 : 1;
+
   const roundTo5 = (n: number) => (n >= 50 ? Math.round(n / 5) * 5 : Math.round(n));
-  const suggestedSlackPrice = roundTo5(median * 0.9);
-  const suggestedQuickSale = roundTo5(median * 0.82);
+  const suggestedFirmPrice = roundTo5(weightedMarket * conditionMeta.firmMultiplier * trendBoost);
+  const suggestedSlackPrice = roundTo5(weightedMarket * conditionMeta.slackMultiplier * trendBoost);
+  const suggestedQuickSale = roundTo5(weightedMarket * conditionMeta.quickMultiplier * trendBoost);
 
   return {
-    count: valid.length,
+    count: validComps.length,
     min,
     max,
     avg,
     median,
+    weightedMarket,
+    recentCount: recentComps.length,
+    trendPct,
+    suggestedFirmPrice,
     suggestedSlackPrice,
     suggestedQuickSale,
   };

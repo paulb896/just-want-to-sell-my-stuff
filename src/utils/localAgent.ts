@@ -313,8 +313,12 @@ export function buildListingSystemPrompt(item: ListingItem): string {
     .map((r) => r.label)
     .join(', ');
 
-  return `You are TechStash Assistant helping sell a ${cat.shortLabel} on Slack (#for-sale).
-Current listing:
+  const today = new Date().toISOString().slice(0, 10);
+  const currency = item.currency ?? 'CAD';
+  const marketCond = item.marketCondition ?? 'normal';
+
+  return `You are TechStash Assistant helping sell a ${cat.shortLabel} on Slack (#for-sale). Today is ${today}.
+Current listing (${currency}, market supply: ${marketCond}):
 - Title: ${item.title || '(blank)'}
 - Brand/Model: ${[item.brand, item.model].filter(Boolean).join(' ') || '(blank)'}
 - Price: ${item.askingPrice ?? 'TBD'} (MSRP: ${item.msrpPrice ?? 'none'}, OBO: ${item.obo})
@@ -324,6 +328,7 @@ Current listing:
 - Description: ${item.description || '(blank)'}
 - Missing / Gaps: ${missingFields || 'None!'}
 
+Pricing guidance: Base estimates on CURRENT (last 30-60 days) sold market conditions in ${currency}. Account for current chip, DRAM/DDR5 memory, NAND/SSD, and GPU supply shortages where used tech and high-RAM hardware have held or risen in price—do not rely on outdated flat depreciation curves.
 Reply concisely in plain, direct language—no emojis, no hype, no sales clichés.
 - For direct single-value updates, append <listing_patch>{"askingPrice":950,"specs":[{"label":"RAM","value":"16GB"}]}</listing_patch> with ONLY changed fields from: title, brand, model, category, condition, conditionNotes, askingPrice, msrpPrice, obo, description, includes, specs ([{label,value}]), comps ([{source,price,condition,note}]).
 - When asked for options or to auto-fill remaining gaps, append <field_options>[{"field":"askingPrice","label":"Asking Price","options":[{"label":"Quick Sale","value":"$925 OBO","patch":{"askingPrice":925,"obo":true}},{"label":"Fair Slack","value":"$1,025 OBO","patch":{"askingPrice":1025,"obo":true}}],"refineTip":"How to verify or refine this field"}]</field_options> with valid JSON.`;

@@ -1446,6 +1446,123 @@ select::picker-icon {
   line-height: 1.5;
 }
 
+/* Market Supply Condition & Hardware Signals */
+.market-condition-bar {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.market-condition-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.market-condition-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.market-condition-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.market-signals-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.market-signal-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.signal-icon-up {
+  color: var(--signal);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.market-signal-copy {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+
+.market-signal-copy strong {
+  color: var(--text-primary);
+}
+
+.trend-micro {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.trend-micro.trend-up {
+  color: var(--signal);
+}
+
+.trend-micro.trend-down {
+  color: var(--text-muted);
+}
+
+.add-comp-form.add-comp-form-recency {
+  grid-template-columns: 132px 78px 112px 96px minmax(0, 1fr) auto;
+}
+
+.comp-recency-pill {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.comp-recency-pill.recency-7d {
+  background: var(--signal-soft);
+  border-color: color-mix(in srgb, var(--signal) 35%, transparent);
+  color: var(--signal);
+}
+
+.comp-recency-pill.recency-30d {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 32%, transparent);
+  color: var(--success);
+}
+
+.comp-recency-pill.recency-older {
+  opacity: 0.7;
+}
+
 .net-callout svg {
   color: var(--success);
   flex-shrink: 0;
@@ -3896,6 +4013,7 @@ dialog[open]::backdrop {
   .form-grid-2,
   .price-inputs-grid,
   .add-comp-form,
+  .add-comp-form.add-comp-form-recency,
   .bundle-layout,
   .ai-tabs,
   .ai-tabs.ai-tabs-3 {

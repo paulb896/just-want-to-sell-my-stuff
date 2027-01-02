@@ -41,15 +41,25 @@ export function buildAntigravityPrompt(item: ListingItem): string {
     .map((s) => `- ${s.label}: ${s.value.trim() || '(unknown - fill if standard for model)'}`)
     .join('\n');
 
-  return `Research current used/sold market prices (eBay sold listings, Swappa, PriceCharting, r/hardwareswap) and tech specs for this item I want to sell on Slack:
+  const today = new Date().toISOString().slice(0, 10);
+  const currency = item.currency ?? 'CAD';
+  const marketCond = item.marketCondition ?? 'normal';
+
+  return `Today is ${today}. Research CURRENT (last 30-60 days) used/sold market prices (eBay.ca / eBay.com recently sold, r/CanadianHardwareSwap, r/hardwareswap, Swappa, PriceCharting) and tech specs for this item I want to sell on Slack in ${currency}:
 
 Item: ${item.title || `${item.brand} ${item.model}`.trim() || '(describe item here)'}
 Category: ${cat.label}
 Condition: ${item.condition}
 Condition Notes: ${item.conditionNotes || 'None yet'}
 Includes: ${item.includes.length > 0 ? item.includes.join(', ') : 'Not specified'}
+Market Supply Setting: ${marketCond}
 Current Specs:
 ${existingSpecs}
+
+IMPORTANT PRICING RULES:
+- Prioritize the most recent 7-30 day SOLD listings over older historical prices or generic depreciation formulas.
+- Account for current component/chip/memory supply conditions (DRAM/DDR5/high-RAM configs, 2TB+ NVMe SSDs, and high-VRAM GPUs have risen or held much firmer in resale value due to shortages — do not underprice them based on outdated 2024/2025 depreciation curves).
+- Return prices in ${currency}. Include the approximate sale timeframe in each comp's "note" (e.g. "Sold last 2 weeks").
 
 Return ONLY a valid JSON block matching this exact shape so I can paste it straight back into TechStash:
 \`\`\`json
@@ -66,8 +76,8 @@ Return ONLY a valid JSON block matching this exact shape so I can paste it strai
   "includes": ["Original Charger", "Original Box"],
   "description": "1-2 plain, direct sentences for coworkers on Slack. No emojis or sales hype.",
   "comps": [
-    { "source": "eBay Sold", "price": 395, "condition": "Excellent", "note": "Recent sold listing" },
-    { "source": "Swappa", "price": 380, "condition": "Good", "note": "Average listing" }
+    { "source": "eBay.ca Sold", "price": 395, "condition": "Excellent", "note": "Sold within last 14 days" },
+    { "source": "r/CanadianHardwareSwap", "price": 380, "condition": "Good", "note": "Sold within last 30 days" }
   ]
 }
 \`\`\``;

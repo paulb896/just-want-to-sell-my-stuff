@@ -25,6 +25,9 @@ export interface SpecField {
   value: string;
 }
 
+export type MarketCondition = 'tight' | 'normal' | 'soft';
+export type CompRecency = '7d' | '30d' | '90d' | 'older';
+
 export interface PriceComp {
   id: string;
   source: string;
@@ -32,6 +35,7 @@ export interface PriceComp {
   condition?: string;
   url?: string;
   note?: string;
+  recency?: CompRecency;
   dateAdded: string;
 }
 
@@ -67,6 +71,7 @@ export interface ListingItem {
   condition: ItemCondition;
   conditionNotes: string;
   currency?: CurrencyCode;
+  marketCondition?: MarketCondition;
   askingPrice: number | null;
   msrpPrice: number | null;
   obo: boolean;
