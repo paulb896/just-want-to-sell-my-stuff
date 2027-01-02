@@ -64,7 +64,7 @@ Return ONLY a valid JSON block matching this exact shape so I can paste it strai
     { "label": "Spec Name", "value": "Spec Value" }
   ],
   "includes": ["Original Charger", "Original Box"],
-  "description": "2-3 friendly sentences suitable for posting to coworkers on Slack.",
+  "description": "1-2 plain, direct sentences for coworkers on Slack. No emojis or sales hype.",
   "comps": [
     { "source": "eBay Sold", "price": 395, "condition": "Excellent", "note": "Recent sold listing" },
     { "source": "Swappa", "price": 380, "condition": "Good", "note": "Average listing" }

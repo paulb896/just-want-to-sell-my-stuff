@@ -4,7 +4,6 @@ export interface CategoryMeta {
   id: TechCategory;
   label: string;
   shortLabel: string;
-  emoji: string;
   defaultSpecs: string[];
   commonIncludes: string[];
   placeholderTitle: string;
@@ -15,7 +14,6 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'laptop',
     label: 'Laptops & Computers',
     shortLabel: 'Laptop',
-    emoji: '💻',
     defaultSpecs: ['CPU / Chip', 'RAM', 'Storage', 'Display', 'Battery Health / Cycles', 'OS / Reset Status'],
     commonIncludes: ['Original Charger', 'USB-C Cable', 'Original Box', 'Sleeve / Case', 'USB-C Hub', 'Receipt'],
     placeholderTitle: 'e.g. MacBook Pro 14" M2 Pro (16GB / 512GB)',
@@ -24,7 +22,6 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'console',
     label: 'Game Systems & Consoles',
     shortLabel: 'Game System',
-    emoji: '🎮',
     defaultSpecs: ['Model / Revision', 'Storage', 'Controllers Included', 'Firmware / Mod Status', 'Games Included'],
     commonIncludes: ['Original Box', 'Dock / Stand', 'Power Cable', 'HDMI Cable', 'Extra Controller', 'Carrying Case', 'SD Card'],
     placeholderTitle: 'e.g. Nintendo Switch OLED White + Pro Controller',
@@ -33,7 +30,6 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'peripheral',
     label: 'Gaming & Tech Peripherals',
     shortLabel: 'Peripheral',
-    emoji: '⌨️',
     defaultSpecs: ['Connection', 'Switches / Sensor / Panel', 'Color / Layout', 'Compatibility', 'Age / Usage'],
     commonIncludes: ['Original Box', '2.4GHz Dongle', 'Braided Cable', 'Extra Keycaps / Feet', 'Wrist Rest', 'Carrying Case'],
     placeholderTitle: 'e.g. Keychron Q1 Pro Mechanical Keyboard (Banana Switches)',
@@ -42,7 +38,6 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'mobile',
     label: 'Phones, Tablets & Handhelds',
     shortLabel: 'Mobile / Tablet',
-    emoji: '📱',
     defaultSpecs: ['Storage', 'Carrier / Unlocked', 'Battery Health', 'Screen Condition', 'Color'],
     commonIncludes: ['Original Box', 'Charging Cable', 'Case', 'Screen Protector Installed', 'Stylus / Pencil'],
     placeholderTitle: 'e.g. iPad Air M2 11" 256GB Wi-Fi + Apple Pencil',
@@ -51,7 +46,6 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'audio-video',
     label: 'Audio, Monitors & Cameras',
     shortLabel: 'Audio / Video',
-    emoji: '🎧',
     defaultSpecs: ['Resolution / Refresh / Driver', 'Connectivity', 'Inputs / Ports', 'Mount / Stand', 'Hours / Usage'],
     commonIncludes: ['Original Box', 'Power Adapter', 'DisplayPort / HDMI Cable', 'Audio Cable', 'Carrying Case', 'Extra Ear Pads'],
     placeholderTitle: 'e.g. Sony WH-1000XM5 Noise Cancelling Headphones',
@@ -60,7 +54,6 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'component',
     label: 'PC Parts & Accessories',
     shortLabel: 'PC Part / Other',
-    emoji: '🔧',
     defaultSpecs: ['Model / Interface', 'VRAM / Capacity / Wattage', 'Mining / OC History', 'Warranty Remaining'],
     commonIncludes: ['Original Box', 'Anti-Static Bag', 'Cables / Adapters', 'Mounting Hardware', 'Receipt'],
     placeholderTitle: 'e.g. NVIDIA RTX 4070 Super Founders Edition 12GB',
@@ -116,7 +109,7 @@ export function createBlankListing(category: TechCategory = 'laptop'): ListingIt
     specs: createSpecsForCategory(category),
     includes: [],
     description: '',
-    location: 'Local pickup / office handoff',
+    location: 'Office handoff',
     pickupOrShip: 'both',
     paymentMethods: ['e-Transfer', 'Venmo', 'Zelle', 'Cash'],
     comps: [],
@@ -151,7 +144,7 @@ export function createSampleListings(): ListingItem[] {
       ],
       includes: ['Original Charger', 'Original Box', 'Sleeve / Case'],
       description: 'Upgraded to a new machine so letting this one go. Runs silent and fast, great for dev work or video editing. Happy to let you test it out in person.',
-      location: 'Office handoff or local pickup',
+      location: 'Office handoff',
       pickupOrShip: 'both',
       paymentMethods: ['e-Transfer', 'Venmo', 'Zelle', 'Cash'],
       comps: [
@@ -184,7 +177,7 @@ export function createSampleListings(): ListingItem[] {
       ],
       includes: ['Original Box', 'Dock / Stand', 'Power Cable', 'HDMI Cable', 'Extra Controller', 'Carrying Case', 'SD Card'],
       description: 'Barely touched over the last year—mostly sat in the dock. Everything works like new and comes with a nice hard-shell travel case.',
-      location: 'Office handoff or local pickup',
+      location: 'Office handoff',
       pickupOrShip: 'local',
       paymentMethods: ['e-Transfer', 'Venmo', 'Zelle', 'Cash'],
       comps: [

@@ -324,7 +324,7 @@ Current listing:
 - Description: ${item.description || '(blank)'}
 - Missing / Gaps: ${missingFields || 'None!'}
 
-Reply concisely.
+Reply concisely in plain, direct language—no emojis, no hype, no sales clichés.
 - For direct single-value updates, append <listing_patch>{"askingPrice":950,"specs":[{"label":"RAM","value":"16GB"}]}</listing_patch> with ONLY changed fields from: title, brand, model, category, condition, conditionNotes, askingPrice, msrpPrice, obo, description, includes, specs ([{label,value}]), comps ([{source,price,condition,note}]).
 - When asked for options or to auto-fill remaining gaps, append <field_options>[{"field":"askingPrice","label":"Asking Price","options":[{"label":"Quick Sale","value":"$925 OBO","patch":{"askingPrice":925,"obo":true}},{"label":"Fair Slack","value":"$1,025 OBO","patch":{"askingPrice":1025,"obo":true}}],"refineTip":"How to verify or refine this field"}]</field_options> with valid JSON.`;
 }

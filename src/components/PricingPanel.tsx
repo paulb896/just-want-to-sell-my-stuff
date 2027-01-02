@@ -66,7 +66,7 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
     if (!stats || !item.askingPrice || item.askingPrice <= 0) return null;
     const diffPct = Math.round(((item.askingPrice - stats.median) / stats.median) * 100);
     if (diffPct <= -5) {
-      return { tone: 'good' as const, text: `${Math.abs(diffPct)}% below median — priced to move on Slack` };
+      return { tone: 'good' as const, text: `${Math.abs(diffPct)}% below median` };
     }
     if (diffPct >= 6) {
       return { tone: 'high' as const, text: `${diffPct}% above market median` };

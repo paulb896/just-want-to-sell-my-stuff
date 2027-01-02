@@ -325,7 +325,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, async () => {
   const ollama = await fetchOllamaModels();
   const agyBin = findAgyBinary();
-  console.log(`\n✨ TechStash Agent Bridge running at http://${HOST}:${PORT}`);
+  console.log(`\nTechStash Agent Bridge running at http://${HOST}:${PORT}`);
   console.log(`   Mode:                  ${IS_REMOTE ? 'REMOTE (0.0.0.0 + Bearer token auth)' : 'LOCAL ONLY (127.0.0.1)'}`);
   console.log(`   Antigravity CLI (agy): ${agyBin ? `Connected (${agyBin})` : 'Not installed yet'}`);
   console.log(
@@ -333,7 +333,7 @@ server.listen(PORT, HOST, async () => {
   );
   console.log(`   Local GEMINI_API_KEY:  ${GEMINI_API_KEY ? 'Configured' : 'Not set'}`);
   if (AUTH_TOKEN) {
-    console.log(`\n🔐 Bridge Auth Token: ${AUTH_TOKEN}`);
+    console.log(`\nBridge Auth Token: ${AUTH_TOKEN}`);
     const ips = getLanIps();
     if (ips.length > 0) {
       console.log(`   LAN URL: http://${ips[0]}:${PORT}`);

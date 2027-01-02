@@ -62,8 +62,8 @@ const QUICK_PROMPTS = [
     text: 'Estimate current used market comps and suggest a fair Slack asking price (with OBO) for coworkers.',
   },
   {
-    label: 'Polish Slack blurb',
-    text: 'Rewrite the description so it sounds friendly, honest, and punchy for a company #for-sale Slack channel.',
+    label: 'Tighten description',
+    text: 'Rewrite the description in plain, direct language for a coworker Slack channel—no emojis, no hype, no fluff.',
   },
   {
     label: 'Interview me',
@@ -831,8 +831,7 @@ export function AgentChatPanel({
             </div>
             <h3>Chat with your local agent</h3>
             <p>
-              Describe what you&apos;re selling in plain English—your agent will ask follow-ups, fill in specs,
-              suggest Slack pricing, and polish your listing live.
+              Describe what you&apos;re selling to fill specs, estimate market pricing, or draft a straightforward Slack post.
             </p>
             <div className="quick-prompt-grid">
               {QUICK_PROMPTS.map((qp) => (

@@ -1,4 +1,4 @@
-import { CATEGORY_MAP, CONDITIONS } from '../data/templates';
+import { CONDITIONS } from '../data/templates';
 import type { ExportFormat, ListingItem, SlackStyle } from '../types';
 import { formatCurrency } from './pricing';
 
@@ -13,8 +13,9 @@ function getDeliveryLine(item: ListingItem): string {
       : item.pickupOrShip === 'ship'
         ? 'Shipping available'
         : 'Local pickup or shipping';
-  if (item.location.trim()) {
-    return `${mode} (${item.location.trim()})`;
+  const loc = item.location.trim();
+  if (loc && loc.toLowerCase() !== mode.toLowerCase()) {
+    return `${mode} (${loc})`;
   }
   return mode;
 }
@@ -24,8 +25,7 @@ export function formatSingleListing(
   format: ExportFormat = 'slack',
   slackStyle: SlackStyle = 'detailed'
 ): string {
-  const cat = CATEGORY_MAP[item.category];
-  const title = item.title.trim() || `${item.brand} ${item.model}`.trim() || 'Untitled Tech Item';
+  const title = item.title.trim() || `${item.brand} ${item.model}`.trim() || 'Untitled Item';
   const cur = item.currency;
   const priceStr = item.askingPrice != null ? formatCurrency(item.askingPrice, cur, Boolean(cur)) : '$TBD';
   const oboStr = item.obo && item.askingPrice != null ? ' OBO' : '';
@@ -45,7 +45,7 @@ export function formatSingleListing(
       const pricePart = msrpStr
         ? `*${priceStr}${oboStr}* _(~${msrpStr}~ retail)_`
         : `*${priceStr}${oboStr}*`;
-      lines.push(`${cat.emoji} *FS: ${title}* — ${pricePart}`);
+      lines.push(`*FS: ${title}* — ${pricePart}`);
       const quickSpecs = filledSpecs
         .slice(0, 4)
         .map((s) => `${s.label}: ${s.value}`)
@@ -60,49 +60,45 @@ export function formatSingleListing(
       if (item.description.trim()) {
         lines.push(`• ${item.description.trim()}`);
       }
-      const footerBits = [delivery, payments ? `Payment: ${payments}` : ''].filter(Boolean);
-      lines.push(`_${footerBits.join(' • ')} — DM if interested!_`);
+      const footerBits = [delivery, payments].filter(Boolean);
+      lines.push(`_${footerBits.join(' • ')} — DM if interested._`);
       return lines.join('\n');
     }
 
     if (slackStyle === 'casual') {
       const lines: string[] = [];
-      lines.push(`Hey folks! Selling my *${title}* ${cat.emoji}`);
-      lines.push(
-        `*Price:* ${priceStr}${oboStr}${msrpStr ? ` (retail ~${msrpStr}~)` : ''}  |  *Condition:* ${conditionLabel}`
-      );
+      lines.push(`Selling my *${title}* — *${priceStr}${oboStr}*${msrpStr ? ` _(~${msrpStr}~ retail)_` : ''}`);
+      lines.push(`*Condition:* ${conditionLabel}`);
       if (item.description.trim()) {
         lines.push('');
         lines.push(item.description.trim());
       }
       if (filledSpecs.length > 0) {
         lines.push('');
-        lines.push('*Quick Specs:*');
+        lines.push('*Specs*');
         for (const spec of filledSpecs) {
-          lines.push(`• *${spec.label}:* ${spec.value}`);
+          lines.push(`• ${spec.label}: ${spec.value}`);
         }
       }
       if (item.includes.length > 0) {
-        lines.push(`• *Includes:* ${item.includes.join(', ')}`);
+        lines.push(`• Includes: ${item.includes.join(', ')}`);
       }
       if (item.conditionNotes.trim()) {
-        lines.push(`• *Notes:* ${item.conditionNotes.trim()}`);
+        lines.push(`• Notes: ${item.conditionNotes.trim()}`);
       }
       lines.push('');
-      lines.push(
-        `📍 ${delivery}${payments ? `  •  💳 ${payments}` : ''}`
-      );
-      lines.push('_Shoot me a DM or reply in thread if you want more pics or details!_');
+      lines.push(`${delivery}${payments ? ` • ${payments}` : ''}`);
+      lines.push('_DM or reply in thread if you want more pics or details._');
       return lines.join('\n');
     }
 
-    // Default: 'detailed' Slack format
+    // Default: 'detailed' Slack format (clean, direct, zero emoji spam)
     const lines: string[] = [];
     const headerPrice = msrpStr
-      ? `*${priceStr}${oboStr}* _(~${msrpStr}~ MSRP)_`
+      ? `*${priceStr}${oboStr}* _(~${msrpStr}~ retail)_`
       : `*${priceStr}${oboStr}*`;
-    lines.push(`${cat.emoji} *FOR SALE: ${title}*`);
-    lines.push(`💰 *Price:* ${headerPrice}  |  ✨ *Condition:* ${conditionLabel}`);
+    lines.push(`*FS: ${title}*`);
+    lines.push(`*Price:* ${headerPrice}  |  *Condition:* ${conditionLabel}`);
 
     if (item.description.trim()) {
       lines.push('');
@@ -111,7 +107,7 @@ export function formatSingleListing(
 
     if (filledSpecs.length > 0) {
       lines.push('');
-      lines.push('*Specs:*');
+      lines.push('*Specs*');
       for (const spec of filledSpecs) {
         lines.push(`• *${spec.label}:* ${spec.value}`);
       }
@@ -119,7 +115,7 @@ export function formatSingleListing(
 
     if (item.includes.length > 0) {
       lines.push('');
-      lines.push(`*Included:* ${item.includes.join(', ')}`);
+      lines.push(`*Includes:* ${item.includes.join(', ')}`);
     }
 
     if (item.conditionNotes.trim()) {
@@ -127,8 +123,8 @@ export function formatSingleListing(
     }
 
     lines.push('');
-    lines.push(`📍 ${delivery}${payments ? `  |  💳 ${payments}` : ''}`);
-    lines.push('💬 _DM me or reply in thread if interested! Photos attached._');
+    lines.push(`${delivery}${payments ? `  |  ${payments}` : ''}`);
+    lines.push('_DM or reply in thread if interested._');
     return lines.join('\n');
   }
 
@@ -200,12 +196,11 @@ export function formatBundlePost(
 
   if (format === 'slack') {
     const lines: string[] = [];
-    lines.push(`📦 *${headline.trim() || 'Tech Clearout — For Sale'}*`);
-    lines.push(`_Clearing out ${items.length} tech items. Happy to discount if you grab multiple!_`);
+    lines.push(`*${headline.trim() || 'For Sale — Tech Clearout'}*`);
+    lines.push(`_Clearing out ${items.length} items. Open to bundle discounts._`);
     lines.push('');
 
     items.forEach((item, idx) => {
-      const cat = CATEGORY_MAP[item.category];
       const title = item.title.trim() || 'Untitled Item';
       const price =
         item.askingPrice != null
@@ -219,7 +214,7 @@ export function formatBundlePost(
         .map((s) => `${s.label}: ${s.value}`)
         .join(' • ');
 
-      lines.push(`${idx + 1}. ${cat.emoji} *${title}* — *${price}${obo}* _(${cond})_`);
+      lines.push(`${idx + 1}. *${title}* — *${price}${obo}* _(${cond})_`);
       if (topSpecs) lines.push(`    _${topSpecs}_`);
       if (item.includes.length > 0) {
         lines.push(`    Includes: ${item.includes.join(', ')}`);
@@ -228,16 +223,16 @@ export function formatBundlePost(
     });
 
     if (total > 0) {
-      lines.push(`💬 _Reply in thread or DM for pics/details on any item! (Total value: ${formatCurrency(total)})_`);
+      lines.push(`_Reply in thread or DM for pics/details on any item. (Total: ${formatCurrency(total)})_`);
     } else {
-      lines.push('💬 _Reply in thread or DM for pics/details on any item!_');
+      lines.push('_Reply in thread or DM for pics/details on any item._');
     }
     return lines.join('\n');
   }
 
   // Plain / Markdown fallback
   const lines: string[] = [];
-  lines.push(headline.trim() || 'Tech Clearout — For Sale');
+  lines.push(headline.trim() || 'For Sale — Tech Clearout');
   lines.push('');
   items.forEach((item, idx) => {
     const title = item.title.trim() || 'Untitled Item';

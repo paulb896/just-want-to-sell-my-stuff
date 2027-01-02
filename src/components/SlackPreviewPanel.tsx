@@ -194,11 +194,6 @@ export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPrevie
                     )}
                   </div>
                 )}
-
-                <div className="slack-reactions" aria-hidden="true">
-                  <span className="slack-reaction">🔥 2</span>
-                  <span className="slack-reaction">👀 3</span>
-                </div>
               </div>
             </div>
           </div>
@@ -224,7 +219,7 @@ export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPrevie
               className="btn-link-toggle"
               onClick={() => {
                 onStatusChange('posted');
-                onToast('Marked as Posted on Slack!');
+                onToast('Marked as posted.');
               }}
             >
               <Send size={12} aria-hidden="true" /> Mark Posted
@@ -236,7 +231,7 @@ export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPrevie
               className="btn-link-toggle preview-sold-btn"
               onClick={() => {
                 onStatusChange('sold');
-                onToast('Nice! Marked item as Sold.');
+                onToast('Marked as sold.');
               }}
             >
               <CheckCheck size={13} aria-hidden="true" /> Mark Sold

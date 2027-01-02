@@ -361,13 +361,13 @@ export function AIResearchModal({
                 }}
               >
                 <option value="antigravity">
-                  Antigravity Agent (agy CLI){agyOnline ? ' ✓' : ' — not installed'}
+                  Antigravity Agent (agy CLI){agyOnline ? ' (connected)' : ' (not installed)'}
                 </option>
                 <option value="local-ollama">
-                  Local Ollama{ollamaOnline ? ` ✓ (${availableOllamaModels.length} models)` : ''}
+                  Local Ollama{ollamaOnline ? ` (${availableOllamaModels.length} models)` : ''}
                 </option>
                 <option value="local-bridge">
-                  Local / Remote Agent Bridge{setupStatus.bridgeRunning ? ' ✓' : ''}
+                  Local / Remote Agent Bridge{setupStatus.bridgeRunning ? ' (connected)' : ''}
                 </option>
                 <option value="openai-compat">OpenAI-Compatible (LM Studio / Jan / vLLM)</option>
               </select>
