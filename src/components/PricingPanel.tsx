@@ -45,8 +45,10 @@ const COMP_SOURCES = [
   'Mercari Sold',
   'Jawa.gg',
   'Back Market',
-  'Best Buy Open-Box',
-  'Amazon Used',
+  'Memory Express',
+  'Best Buy CA',
+  'Amazon.ca',
+  'Amazon.com Used',
   'Other',
 ];
 
@@ -179,7 +181,7 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
           </div>
 
           <div className="field">
-            <label htmlFor="msrp-price">Original Retail / MSRP (optional)</label>
+            <label htmlFor="msrp-price">Current Retail / MSRP (optional)</label>
             <div className="input-prefix-wrap">
               <DollarSign size={15} aria-hidden="true" className="input-prefix-icon" />
               <input

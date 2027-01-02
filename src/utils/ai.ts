@@ -57,8 +57,8 @@ Current Specs:
 ${existingSpecs}
 
 IMPORTANT PRICING RULES:
-- Prioritize the most recent 7-30 day SOLD listings over older historical prices or generic depreciation formulas.
-- Account for current component/chip/memory supply conditions (DRAM/DDR5/high-RAM configs, 2TB+ NVMe SSDs, and high-VRAM GPUs have risen or held much firmer in resale value due to shortages — do not underprice them based on outdated 2024/2025 depreciation curves).
+- Prioritize the most recent 7-30 day SOLD listings AND current retail replacement prices (Amazon.ca, Best Buy CA, Memory Express) over older historical prices or generic depreciation formulas.
+- Account for current component/chip/memory supply conditions: DRAM/DDR5/DDR4, SSDs/NVMe, proprietary console storage (e.g. Seagate/WD Xbox Series X|S Storage Expansion Cards, CFexpress/microSD Express), high-RAM laptops, and GPUs have risen or held much firmer in price due to shortages. Set "msrpPrice" to TODAY'S current retail replacement price (not an outdated lower sale price from years ago).
 - Return prices in ${currency}. Include the approximate sale timeframe in each comp's "note" (e.g. "Sold last 2 weeks").
 
 Return ONLY a valid JSON block matching this exact shape so I can paste it straight back into TechStash:

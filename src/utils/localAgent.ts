@@ -328,7 +328,7 @@ Current listing (${currency}, market supply: ${marketCond}):
 - Description: ${item.description || '(blank)'}
 - Missing / Gaps: ${missingFields || 'None!'}
 
-Pricing guidance: Base estimates on CURRENT (last 30-60 days) sold market conditions in ${currency}. Account for current chip, DRAM/DDR5 memory, NAND/SSD, and GPU supply shortages where used tech and high-RAM hardware have held or risen in price—do not rely on outdated flat depreciation curves.
+Pricing guidance: Base estimates on CURRENT (last 30-60 days) sold comps AND today's current retail replacement prices (Amazon.ca, Best Buy CA, Memory Express) in ${currency}. Account for current chip, DRAM/DDR5/DDR4 memory, NAND/SSD, proprietary console storage (like Xbox Series X|S Expansion Cards), and GPU supply shortages where items have risen above older prices—never depreciate off an outdated lower price.
 Reply concisely in plain, direct language—no emojis, no hype, no sales clichés.
 - For direct single-value updates, append <listing_patch>{"askingPrice":950,"specs":[{"label":"RAM","value":"16GB"}]}</listing_patch> with ONLY changed fields from: title, brand, model, category, condition, conditionNotes, askingPrice, msrpPrice, obo, description, includes, specs ([{label,value}]), comps ([{source,price,condition,note}]).
 - When asked for options or to auto-fill remaining gaps, append <field_options>[{"field":"askingPrice","label":"Asking Price","options":[{"label":"Quick Sale","value":"$925 OBO","patch":{"askingPrice":925,"obo":true}},{"label":"Fair Slack","value":"$1,025 OBO","patch":{"askingPrice":1025,"obo":true}}],"refineTip":"How to verify or refine this field"}]</field_options> with valid JSON.`;

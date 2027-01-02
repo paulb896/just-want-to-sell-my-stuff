@@ -179,6 +179,14 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       description: 'Warranty-backed refurbished retail benchmark',
     },
     {
+      id: 'camelcamelcamel-ca',
+      name: 'CamelCamelCamel CA',
+      badge: 'Price History',
+      group: 'canada',
+      url: `https://ca.camelcamelcamel.com/search?sq=${q}`,
+      description: 'Amazon.ca price history chart — spot recent price hikes',
+    },
+    {
       id: 'bestbuy-ca',
       name: 'Best Buy CA',
       badge: 'Retail • CA',
@@ -187,12 +195,28 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
       description: 'Current Canadian retail & open-box replacement cost',
     },
     {
+      id: 'amazon-ca',
+      name: 'Amazon.ca',
+      badge: 'Retail • CA',
+      group: 'canada',
+      url: `https://www.amazon.ca/s?k=${q}`,
+      description: 'Current Canadian retail replacement price',
+    },
+    {
+      id: 'memory-express',
+      name: 'Memory Express',
+      badge: 'Parts • CA',
+      group: 'canada',
+      url: `https://www.memoryexpress.com/Search/Products?Search=${q}`,
+      description: 'Canadian PC parts, RAM, SSD & storage retail benchmark',
+    },
+    {
       id: 'amazon-used',
-      name: 'Amazon Used',
-      badge: 'Retail Ref',
+      name: 'Amazon.com Used',
+      badge: 'Retail • US',
       group: 'retail',
       url: `https://www.amazon.com/s?k=${q}&rh=p_n_condition-type%3A2224373011`,
-      description: 'Current Amazon Renewed & used retail replacement cost',
+      description: 'Current US Amazon Renewed & used retail benchmark',
     },
   ];
 
@@ -235,12 +259,22 @@ export function getCompSearchLinks(item: ListingItem): CompSearchLink[] {
     }
   }
 
+  // Boost CamelCamelCamel price history & Memory Express when item involves storage/memory/chips
+  const lowerAll = `${item.title} ${item.brand} ${item.model} ${item.specs.map((s) => `${s.label} ${s.value}`).join(' ')}`.toLowerCase();
+  if (/\b(expansion card|ssd|nvme|storage|ddr[45]|ram|memory|microsd|cfexpress|rtx|radeon)\b/.test(lowerAll)) {
+    const cccIdx = links.findIndex((l) => l.id === 'camelcamelcamel-ca');
+    if (cccIdx > 3) {
+      const [ccc] = links.splice(cccIdx, 1);
+      links.splice(3, 0, ccc);
+    }
+  }
+
   return links;
 }
 
 /**
  * Inspects item title, specs, and category for supply-constrained hardware
- * (DRAM/DDR5/high RAM, high-capacity NVMe/SSD, discrete high-VRAM GPUs, workstation Apple Silicon)
+ * (DRAM/DDR5/high RAM, proprietary console storage & SSDs/NAND, discrete high-VRAM GPUs)
  * where replacement costs have risen and recent comps matter more than historical depreciation.
  */
 export function detectMarketSignals(item: ListingItem): MarketSignal[] {
@@ -255,6 +289,32 @@ export function detectMarketSignals(item: ListingItem): MarketSignal[] {
     .toLowerCase();
 
   const signals: MarketSignal[] = [];
+
+  if (
+    /\b(storage expansion card|expansion card|wd_?black\s*c50|cfexpress|microsd\s*express)\b/.test(haystack) ||
+    (/\b(seagate|wd|western digital|sandisk|lexar)\b/.test(haystack) &&
+      /\b(xbox|series\s*x|series\s*s|ps5|switch|expansion|storage card)\b/.test(haystack))
+  ) {
+    signals.push({
+      id: 'proprietary-storage-tight',
+      label: 'Proprietary / Console Storage — Rising Retail',
+      detail:
+        'Proprietary storage cards (like Xbox Series X|S Expansion Cards and CFexpress/microSD Express) have limited substitutes and have increased in price with NAND supply tightening. Check current retail & CamelCamelCamel price history before discounting.',
+      suggestedCondition: 'tight',
+    });
+  } else if (
+    /\b(nvme|m\.2|pcie\s*gen\s*[345]|ssd|solid state|external ssd)\b/.test(haystack) ||
+    (/\b(seagate|samsung|crucial|wd|western digital|sabrent|sk hynix|kingston|corsair)\b/.test(haystack) &&
+      /\b(512\s*gb|1\s*tb|2\s*tb|4\s*tb|8\s*tb)\b/.test(haystack))
+  ) {
+    signals.push({
+      id: 'nand-ssd-tight',
+      label: 'SSD / NAND Flash Supply Pressure',
+      detail:
+        'SSD and NAND flash prices have climbed with memory/chip supply constraints. Anchor your ask to current replacement retail and last-30-day sold listings rather than older sale prices.',
+      suggestedCondition: 'tight',
+    });
+  }
 
   if (
     /\b(ddr5|ddr4|so-?dimm|dimm|ecc ram|ram kit|memory kit)\b/.test(haystack) ||
@@ -281,19 +341,6 @@ export function detectMarketSignals(item: ListingItem): MarketSignal[] {
       label: 'High-VRAM GPU / Silicon Demand',
       detail:
         'High-VRAM GPUs and workstation chips hold elevated resale value during supply constraints — check recent sold listings before discounting.',
-      suggestedCondition: 'tight',
-    });
-  }
-
-  if (
-    /\b(nvme|m\.2|pcie\s*gen\s*[45]|ssd)\b/.test(haystack) &&
-    /\b(2\s*tb|4\s*tb|8\s*tb)\b/.test(haystack)
-  ) {
-    signals.push({
-      id: 'nand-ssd-tight',
-      label: 'High-Capacity SSD / NAND',
-      detail:
-        '2TB+ NVMe/SSD pricing has firmed up with NAND supply tightening; factor replacement cost into your asking price.',
       suggestedCondition: 'tight',
     });
   }
