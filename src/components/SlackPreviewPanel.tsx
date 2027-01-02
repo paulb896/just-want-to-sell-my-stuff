@@ -147,6 +147,7 @@ export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPrevie
           <div className="slack-mock">
             <div className="slack-avatar" aria-hidden="true">
               TS
+              <span className="slack-presence-dot" />
             </div>
             <div className="slack-msg-col">
               <div className="slack-msg-meta">
@@ -157,6 +158,13 @@ export function SlackPreviewPanel({ item, onStatusChange, onToast }: SlackPrevie
                 {formattedText.split('\n').map((line, idx) =>
                   line.trim() === '' ? (
                     <div key={idx} className="slack-spacer" />
+                  ) : line.startsWith('• ') ? (
+                    <p key={idx} className="slack-line slack-bullet-line">
+                      <span className="slack-bullet-dot" aria-hidden="true">
+                        •
+                      </span>
+                      <span>{renderSlackInline(line.slice(2))}</span>
+                    </p>
                   ) : (
                     <p key={idx} className="slack-line">
                       {renderSlackInline(line)}

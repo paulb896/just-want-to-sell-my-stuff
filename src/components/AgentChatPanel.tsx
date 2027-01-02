@@ -749,45 +749,55 @@ export function AgentChatPanel({
         </div>
 
         {detailsExpanded && (
-          <div className="live-details-grid">
-            {detailAudit.map((row) => {
-              const justUpdated = Boolean(recentlyUpdatedKeys[row.key]);
-              return (
-                <div
-                  key={row.key}
-                  className={`live-detail-chip${row.filled ? ' filled' : ' gap'}${justUpdated ? ' just-updated' : ''}`}
-                >
-                  <div className="live-detail-top">
-                    <span className="live-detail-label">
-                      {row.filled ? (
-                        <CheckCircle2 size={12} aria-hidden="true" className="detail-ok-icon" />
-                      ) : (
-                        <AlertCircle size={12} aria-hidden="true" className="detail-gap-icon" />
-                      )}
-                      {row.label}
-                    </span>
-                    {justUpdated && <span className="updated-badge">Updated</span>}
-                    {!row.filled && (
-                      <button
-                        type="button"
-                        className="ask-gap-btn"
-                        disabled={sending}
-                        onClick={() =>
-                          void handleSend(
-                            `Help me fill in the missing "${row.label}" detail for this item. Provide 2-3 likely options in <field_options> or clear instructions on how to find/verify it.`
-                          )
-                        }
-                      >
-                        Ask AI
-                      </button>
-                    )}
-                  </div>
-                  <div className="live-detail-val">
-                    {row.filled ? row.value : <span className="missing-placeholder">Needs detail</span>}
-                  </div>
+          <div className="live-details-body">
+            {missingGaps.length > 0 && (
+              <div className="gap-pills-section">
+                <span className="gap-section-label">Missing details — click to ask AI:</span>
+                <div className="gap-pill-cloud">
+                  {missingGaps.map((row) => (
+                    <button
+                      key={row.key}
+                      type="button"
+                      className="gap-action-pill"
+                      disabled={sending}
+                      onClick={() =>
+                        void handleSend(
+                          `Help me fill in the missing "${row.label}" detail for this item. Provide 2-3 likely options in <field_options> or clear instructions on how to find/verify it.`
+                        )
+                      }
+                    >
+                      <Plus size={11} aria-hidden="true" />
+                      <span>{row.label}</span>
+                    </button>
+                  ))}
                 </div>
-              );
-            })}
+              </div>
+            )}
+
+            {filledCount > 0 && (
+              <div className="live-details-grid">
+                {detailAudit
+                  .filter((row) => row.filled)
+                  .map((row) => {
+                    const justUpdated = Boolean(recentlyUpdatedKeys[row.key]);
+                    return (
+                      <div
+                        key={row.key}
+                        className={`live-detail-chip filled${justUpdated ? ' just-updated' : ''}`}
+                      >
+                        <div className="live-detail-top">
+                          <span className="live-detail-label">
+                            <CheckCircle2 size={11} aria-hidden="true" className="detail-ok-icon" />
+                            {row.label}
+                          </span>
+                          {justUpdated && <span className="updated-badge">Updated</span>}
+                        </div>
+                        <div className="live-detail-val">{row.value}</div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         )}
       </section>

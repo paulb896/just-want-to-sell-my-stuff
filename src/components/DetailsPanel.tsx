@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Mail, Plus, Trash2, Sparkles } from 'lucide-react';
+import { CategoryIcon } from './CategoryIcon';
 import {
   CATEGORIES,
   CATEGORY_MAP,
@@ -107,8 +108,8 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
               className={`category-tile${item.category === cat.id ? ' active' : ''}`}
               onClick={() => handleCategoryChange(cat.id)}
             >
-              <span className="cat-emoji" aria-hidden="true">
-                {cat.emoji}
+              <span className={`cat-tile-icon cat-emblem cat-emblem-${cat.id}`}>
+                <CategoryIcon category={cat.id} size={17} />
               </span>
               <span className="cat-label">{cat.shortLabel}</span>
             </button>
@@ -159,10 +160,13 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
             >
               {CONDITIONS.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.label} — {c.hint}
+                  {c.label}
                 </option>
               ))}
             </select>
+            <span className="hint">
+              {CONDITIONS.find((c) => c.id === item.condition)?.hint}
+            </span>
           </div>
 
           <div className="field">

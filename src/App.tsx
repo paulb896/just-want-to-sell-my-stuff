@@ -28,6 +28,7 @@ import {
 import { AgentChatPanel } from './components/AgentChatPanel';
 import { AIResearchModal } from './components/AIResearchModal';
 import { BundleModal } from './components/BundleModal';
+import { CategoryIcon } from './components/CategoryIcon';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { DetailsPanel } from './components/DetailsPanel';
 import { ImagesPanel } from './components/ImagesPanel';
@@ -483,12 +484,6 @@ export function App() {
         </div>
 
         <div className="topbar-actions">
-          <div className="stash-pill" title="Estimated value of unsold items">
-            <span>{stashSummary.activeCount} active</span>
-            <span className="dot">•</span>
-            <strong>{formatCurrency(stashSummary.totalValue)}</strong>
-          </div>
-
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -496,15 +491,17 @@ export function App() {
             title="Sync listings and photos via Google Sheets & Drive"
           >
             {syncing ? (
-              <Loader2 size={15} className="spin" aria-hidden="true" />
+              <Loader2 size={14} className="spin" aria-hidden="true" />
             ) : (
-              <Cloud size={15} aria-hidden="true" />
+              <Cloud size={14} aria-hidden="true" />
             )}
-            {syncing
-              ? 'Syncing…'
-              : syncConfig.spreadsheetId
-                ? 'Google Sync'
-                : 'Cloud Sync'}
+            <span className="btn-label-mobile-hide">
+              {syncing
+                ? 'Syncing…'
+                : syncConfig.spreadsheetId
+                  ? 'Google Sync'
+                  : 'Cloud Sync'}
+            </span>
           </button>
 
           {syncConfig.clientId && syncConfig.spreadsheetId && isSignedIn() && (
@@ -525,14 +522,17 @@ export function App() {
             className="btn btn-secondary btn-sm"
             disabled={items.length === 0}
             onClick={() => setBundleModalOpen(true)}
+            title="Create multi-item Slack bundle post"
           >
-            <Layers size={15} aria-hidden="true" />
-            Bundle Post
+            <Layers size={14} aria-hidden="true" />
+            <span className="btn-label-mobile-hide">Bundle Post</span>
           </button>
+
+          <span className="topbar-divider" aria-hidden="true" />
 
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn mobile-hide-btn"
             title="Export JSON backup"
             aria-label="Export JSON backup"
             onClick={() => {
@@ -540,17 +540,17 @@ export function App() {
               pushToast('Exported JSON backup');
             }}
           >
-            <Download size={16} aria-hidden="true" />
+            <Download size={15} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn mobile-hide-btn"
             title="Import JSON backup"
             aria-label="Import JSON backup"
             onClick={() => importInputRef.current?.click()}
           >
-            <Upload size={16} aria-hidden="true" />
+            <Upload size={15} aria-hidden="true" />
           </button>
           <input
             ref={importInputRef}
@@ -568,9 +568,9 @@ export function App() {
             title={renderedScheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           >
             {renderedScheme === 'dark' ? (
-              <Sun size={16} aria-hidden="true" />
+              <Sun size={15} aria-hidden="true" />
             ) : (
-              <Moon size={16} aria-hidden="true" />
+              <Moon size={15} aria-hidden="true" />
             )}
           </button>
 
@@ -586,15 +586,18 @@ export function App() {
         <aside className="sidebar" aria-label="Your tech inventory">
           <div className="sidebar-summary-card">
             <div className="summary-top">
-              <span className="summary-kicker">Active Stash Value</span>
+              <span className="summary-kicker">Active Stash</span>
               <span className="summary-ready-pill">{stashSummary.readyCount} ready</span>
             </div>
             <div className="summary-amount">{formatCurrency(stashSummary.totalValue)}</div>
-            <div className="summary-sub">
-              <span>{stashSummary.activeCount} active item{stashSummary.activeCount === 1 ? '' : 's'}</span>
-              {stashSummary.soldValue > 0 && (
-                <span>• {formatCurrency(stashSummary.soldValue)} sold</span>
-              )}
+            <div className="summary-metrics">
+              <span className="summary-metric">
+                <strong>{stashSummary.activeCount}</strong> active
+              </span>
+              <span className="summary-sep" aria-hidden="true" />
+              <span className="summary-metric">
+                <strong>{formatCurrency(stashSummary.soldValue)}</strong> sold
+              </span>
             </div>
           </div>
 
@@ -647,11 +650,11 @@ export function App() {
                         setMobilePane('editor');
                       }}
                     >
-                      <div className="inv-thumb">
+                      <div className={`inv-thumb${item.images[0] ? '' : ` cat-emblem cat-emblem-${item.category}`}`}>
                         {item.images[0] ? (
                           <img src={item.images[0].dataUrl} alt="" />
                         ) : (
-                          <span aria-hidden="true">{cat.emoji}</span>
+                          <CategoryIcon category={item.category} size={18} />
                         )}
                       </div>
                       <div className="inv-info">
@@ -687,109 +690,113 @@ export function App() {
         <main className="editor-pane">
           {selectedItem ? (
             <>
-              {/* Hero Strip */}
-              <div className="editor-hero">
-                <div className="hero-left">
-                  <div className="hero-avatar">
-                    {selectedItem.images[0] ? (
-                      <img src={selectedItem.images[0].dataUrl} alt="" />
-                    ) : (
-                      <span aria-hidden="true">{CATEGORY_MAP[selectedItem.category].emoji}</span>
-                    )}
-                  </div>
-                  <div className="hero-meta">
-                    <div className="hero-title-row">
-                      <h1 className="hero-title">
-                        {selectedItem.title.trim() || 'Untitled Tech Item'}
-                      </h1>
-                      <select
-                        aria-label="Quick change listing status"
-                        className={`hero-status-select status-${selectedItem.status}`}
-                        value={selectedItem.status}
-                        onChange={(e) => {
-                          const nextStatus = e.target.value as ListingStatus;
-                          updateSelected({ status: nextStatus });
-                          pushToast(`Status updated to ${nextStatus}`, 'info');
-                        }}
-                      >
-                        <option value="draft">Draft</option>
-                        <option value="ready">Ready</option>
-                        <option value="posted">Posted</option>
-                        <option value="sold">Sold</option>
-                      </select>
-                    </div>
-                    <div className="hero-sub-row">
-                      <span>{CATEGORY_MAP[selectedItem.category].label}</span>
-                      {(selectedItem.brand || selectedItem.model) && (
-                        <>
-                          <span className="dot">•</span>
-                          <span>{[selectedItem.brand, selectedItem.model].filter(Boolean).join(' ')}</span>
-                        </>
+              {/* Integrated Hero + Readiness Header */}
+              <div className="editor-hero-wrap">
+                <div className="editor-hero">
+                  <div className="hero-left">
+                    <div
+                      className={`hero-avatar${selectedItem.images[0] ? '' : ` cat-emblem cat-emblem-${selectedItem.category}`}`}
+                    >
+                      {selectedItem.images[0] ? (
+                        <img src={selectedItem.images[0].dataUrl} alt="" />
+                      ) : (
+                        <CategoryIcon category={selectedItem.category} size={22} />
                       )}
                     </div>
-                  </div>
-                </div>
-
-                <div className="hero-price-box">
-                  <div className="hero-price-main">
-                    <span className="hero-price-val">{formatCurrency(selectedItem.askingPrice)}</span>
-                    {selectedItem.askingPrice != null && selectedItem.currency && (
-                      <span className="hero-obo-tag">{selectedItem.currency}</span>
-                    )}
-                    {selectedItem.obo && selectedItem.askingPrice != null && (
-                      <span className="hero-obo-tag">OBO</span>
-                    )}
-                  </div>
-                  {selectedItem.msrpPrice &&
-                    selectedItem.askingPrice &&
-                    selectedItem.msrpPrice > selectedItem.askingPrice && (
-                      <div className="hero-msrp-row">
-                        <del>{formatCurrency(selectedItem.msrpPrice)}</del>
-                        <span className="hero-discount-pill">
-                          {Math.round(
-                            ((selectedItem.msrpPrice - selectedItem.askingPrice) /
-                              selectedItem.msrpPrice) *
-                              100
-                          )}
-                          % off
-                        </span>
+                    <div className="hero-meta">
+                      <div className="hero-title-row">
+                        <h1 className="hero-title">
+                          {selectedItem.title.trim() || 'Untitled Tech Item'}
+                        </h1>
+                        <select
+                          aria-label="Quick change listing status"
+                          className={`hero-status-select status-${selectedItem.status}`}
+                          value={selectedItem.status}
+                          onChange={(e) => {
+                            const nextStatus = e.target.value as ListingStatus;
+                            updateSelected({ status: nextStatus });
+                            pushToast(`Status updated to ${nextStatus}`, 'info');
+                          }}
+                        >
+                          <option value="draft">Draft</option>
+                          <option value="ready">Ready</option>
+                          <option value="posted">Posted</option>
+                          <option value="sold">Sold</option>
+                        </select>
                       </div>
-                    )}
-                </div>
-              </div>
-
-              {readiness && (
-                <div className="readiness-bar" aria-label="Listing readiness checklist">
-                  <div className="readiness-meter">
-                    <span className="readiness-label">
-                      Readiness <strong>{readiness.doneCount}/{readiness.total}</strong>
-                    </span>
-                    <div className="readiness-track" aria-hidden="true">
-                      <div
-                        className="readiness-fill"
-                        style={{ width: `${readiness.pct}%` }}
-                      />
+                      <div className="hero-sub-row">
+                        <span>{CATEGORY_MAP[selectedItem.category].label}</span>
+                        {(selectedItem.brand || selectedItem.model) && (
+                          <>
+                            <span className="dot">•</span>
+                            <span>{[selectedItem.brand, selectedItem.model].filter(Boolean).join(' ')}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="readiness-pills">
-                    {readiness.checks.map((chk) => (
-                      <button
-                        key={chk.key}
-                        type="button"
-                        className={`readiness-pill${chk.done ? ' done' : ''}`}
-                        onClick={() => setActiveTab(chk.tab)}
-                      >
-                        {chk.done ? (
-                          <CheckCircle2 size={12} aria-hidden="true" />
-                        ) : (
-                          <Circle size={12} aria-hidden="true" />
-                        )}
-                        {chk.label}
-                      </button>
-                    ))}
+
+                  <div className="hero-price-box">
+                    <div className="hero-price-main">
+                      <span className="hero-price-val">{formatCurrency(selectedItem.askingPrice)}</span>
+                      {selectedItem.askingPrice != null && selectedItem.currency && (
+                        <span className="hero-obo-tag">{selectedItem.currency}</span>
+                      )}
+                      {selectedItem.obo && selectedItem.askingPrice != null && (
+                        <span className="hero-obo-tag">OBO</span>
+                      )}
+                    </div>
+                    {selectedItem.msrpPrice &&
+                      selectedItem.askingPrice &&
+                      selectedItem.msrpPrice > selectedItem.askingPrice && (
+                        <div className="hero-msrp-row">
+                          <del>{formatCurrency(selectedItem.msrpPrice)}</del>
+                          <span className="hero-discount-pill">
+                            {Math.round(
+                              ((selectedItem.msrpPrice - selectedItem.askingPrice) /
+                                selectedItem.msrpPrice) *
+                                100
+                            )}
+                            % off
+                          </span>
+                        </div>
+                      )}
                   </div>
                 </div>
-              )}
+
+                {readiness && (
+                  <div className="readiness-bar" aria-label="Listing readiness checklist">
+                    <div className="readiness-meter">
+                      <span className="readiness-label">
+                        Readiness <strong>{readiness.doneCount}/{readiness.total}</strong>
+                      </span>
+                      <div className="readiness-track" aria-hidden="true">
+                        <div
+                          className="readiness-fill"
+                          style={{ width: `${readiness.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="readiness-pills">
+                      {readiness.checks.map((chk) => (
+                        <button
+                          key={chk.key}
+                          type="button"
+                          className={`readiness-pill${chk.done ? ' done' : ''}`}
+                          onClick={() => setActiveTab(chk.tab)}
+                        >
+                          {chk.done ? (
+                            <CheckCircle2 size={11} aria-hidden="true" />
+                          ) : (
+                            <Circle size={11} aria-hidden="true" />
+                          )}
+                          {chk.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="editor-header">
                 <div className="editor-tabs" role="tablist" aria-label="Listing sections">
@@ -884,7 +891,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="editor-scroll">
+              <div className={`editor-scroll${activeTab === 'chat' ? ' editor-scroll-chat' : ''}`}>
                 {activeTab === 'details' && (
                   <DetailsPanel
                     item={selectedItem}

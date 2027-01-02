@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, ClipboardCopy } from 'lucide-react';
-import { CATEGORY_MAP } from '../data/templates';
+import { CategoryIcon } from './CategoryIcon';
 import type { ExportFormat, ListingItem } from '../types';
 import { formatBundlePost } from '../utils/formatter';
 import { formatCurrency } from '../utils/pricing';
@@ -80,7 +80,6 @@ export function BundleModal({ open, onClose, items, onToast }: BundleModalProps)
 
           <ul className="bundle-item-list">
             {items.map((item) => {
-              const cat = CATEGORY_MAP[item.category];
               const checked = selectedIds.includes(item.id);
               return (
                 <li key={item.id}>
@@ -90,7 +89,9 @@ export function BundleModal({ open, onClose, items, onToast }: BundleModalProps)
                       checked={checked}
                       onChange={() => toggleId(item.id)}
                     />
-                    <span className="bundle-item-emoji">{cat.emoji}</span>
+                    <span className={`bundle-item-icon cat-emblem cat-emblem-${item.category}`}>
+                      <CategoryIcon category={item.category} size={14} />
+                    </span>
                     <span className="bundle-item-title">{item.title || 'Untitled Item'}</span>
                     <span className="bundle-item-price">{formatCurrency(item.askingPrice)}</span>
                   </label>
