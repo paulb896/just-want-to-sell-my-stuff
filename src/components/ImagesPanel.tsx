@@ -8,6 +8,7 @@ import {
   Download,
   ImagePlus,
   LayoutGrid,
+  Maximize2,
   ShieldCheck,
   Star,
   Trash2,
@@ -37,6 +38,7 @@ export function ImagesPanel({ item, onChange, onToast }: ImagesPanelProps) {
   const [processing, setProcessing] = useState(false);
   const [collageUrl, setCollageUrl] = useState<string | null>(null);
   const [collageOpen, setCollageOpen] = useState(false);
+  const [lightboxImg, setLightboxImg] = useState<ListingImage | null>(null);
 
   const ingestFiles = async (files: FileList | File[]) => {
     const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
@@ -189,10 +191,27 @@ export function ImagesPanel({ item, onChange, onToast }: ImagesPanelProps) {
               onChange={handleFileChange}
             />
             {item.images.length >= 2 && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleBuildCollage}>
-                <LayoutGrid size={15} aria-hidden="true" />
-                Create Slack Collage ({Math.min(item.images.length, 6)})
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    item.images.forEach((img, i) => {
+                      window.setTimeout(() => {
+                        downloadDataUrl(img.dataUrl, `${slug}-${i + 1}.jpg`);
+                      }, i * 160);
+                    });
+                    onToast(`Downloading ${item.images.length} EXIF-stripped photos…`);
+                  }}
+                >
+                  <Download size={14} aria-hidden="true" />
+                  Download All
+                </button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleBuildCollage}>
+                  <LayoutGrid size={14} aria-hidden="true" />
+                  Slack Collage ({Math.min(item.images.length, 6)})
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -240,7 +259,17 @@ export function ImagesPanel({ item, onChange, onToast }: ImagesPanelProps) {
             {item.images.map((img, idx) => (
               <div key={img.id} className="photo-card">
                 <div className="photo-thumb-wrap">
-                  <img src={img.dataUrl} alt={img.caption || `Item photo ${idx + 1}`} className="photo-thumb" />
+                  <button
+                    type="button"
+                    className="photo-thumb-btn"
+                    aria-label={`Inspect photo ${idx + 1} full size`}
+                    onClick={() => setLightboxImg(img)}
+                  >
+                    <img src={img.dataUrl} alt={img.caption || `Item photo ${idx + 1}`} className="photo-thumb" />
+                    <span className="photo-zoom-hint" aria-hidden="true">
+                      <Maximize2 size={13} />
+                    </span>
+                  </button>
                   {idx === 0 && <span className="cover-badge">Cover</span>}
                   {img.driveFileId && (
                     <span className="drive-badge" title="Synced to Google Drive">
@@ -324,6 +353,44 @@ export function ImagesPanel({ item, onChange, onToast }: ImagesPanelProps) {
           </div>
         )}
       </section>
+
+      <ModalDialog
+        open={Boolean(lightboxImg)}
+        onClose={() => setLightboxImg(null)}
+        title={lightboxImg?.caption || lightboxImg?.name || 'Photo Preview'}
+        subtitle={
+          lightboxImg
+            ? `${lightboxImg.width}×${lightboxImg.height} • ${formatBytes(lightboxImg.sizeBytes)} • EXIF & GPS stripped`
+            : undefined
+        }
+        wide
+      >
+        {lightboxImg && (
+          <div className="collage-preview-wrap">
+            <img
+              src={lightboxImg.dataUrl}
+              alt={lightboxImg.caption || 'Full-size photo preview'}
+              className="lightbox-preview-img"
+            />
+            <div className="dialog-footer-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void handleCopyPhoto(lightboxImg)}
+              >
+                <ClipboardCopy size={15} aria-hidden="true" /> Copy Image for Slack
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => downloadDataUrl(lightboxImg.dataUrl, lightboxImg.name)}
+              >
+                <Download size={15} aria-hidden="true" /> Download JPG
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
 
       <ModalDialog
         open={collageOpen}

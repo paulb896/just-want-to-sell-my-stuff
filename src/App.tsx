@@ -699,15 +699,19 @@ export function App() {
               <div className="editor-hero-wrap">
                 <div className="editor-hero">
                   <div className="hero-left">
-                    <div
-                      className={`hero-avatar${selectedItem.images[0] ? '' : ` cat-emblem cat-emblem-${selectedItem.category}`}`}
+                    <button
+                      type="button"
+                      className={`hero-avatar hero-avatar-btn${selectedItem.images[0] ? '' : ` cat-emblem cat-emblem-${selectedItem.category}`}`}
+                      title="Manage photos"
+                      aria-label="Open Photos tab"
+                      onClick={() => setActiveTab('photos')}
                     >
                       {selectedItem.images[0] ? (
                         <img src={selectedItem.images[0].dataUrl} alt="" />
                       ) : (
                         <CategoryIcon category={selectedItem.category} size={22} />
                       )}
-                    </div>
+                    </button>
                     <div className="hero-meta">
                       <div className="hero-title-row">
                         <h1 className="hero-title">
@@ -741,7 +745,13 @@ export function App() {
                     </div>
                   </div>
 
-                  <div className="hero-price-box">
+                  <button
+                    type="button"
+                    className="hero-price-box hero-price-btn"
+                    title="Edit price & comps"
+                    aria-label="Edit asking price and market comps"
+                    onClick={() => setActiveTab('pricing')}
+                  >
                     <div className="hero-price-main">
                       <span className="hero-price-val">{formatCurrency(selectedItem.askingPrice)}</span>
                       {selectedItem.askingPrice != null && selectedItem.currency && (
@@ -766,7 +776,7 @@ export function App() {
                           </span>
                         </div>
                       )}
-                  </div>
+                  </button>
                 </div>
 
                 {readiness && (

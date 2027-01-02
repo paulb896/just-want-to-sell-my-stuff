@@ -711,6 +711,32 @@ kbd {
   flex-shrink: 0;
 }
 
+.hero-avatar-btn {
+  padding: 0;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+
+.hero-avatar-btn:hover {
+  border-color: var(--signal);
+  transform: scale(1.03);
+}
+
+.hero-price-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 5px 10px;
+  margin: -5px -10px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.hero-price-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+}
+
 .hero-price-main {
   display: inline-flex;
   align-items: baseline;
@@ -1125,22 +1151,65 @@ select::picker-icon {
   text-align: center;
 }
 
-/* Specs */
+/* Specs Hardware Table */
+.spec-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+
+.spec-table-head {
+  display: grid;
+  grid-template-columns: 195px minmax(0, 1fr) 36px;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
 .spec-rows {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .spec-row {
   display: grid;
-  grid-template-columns: 185px minmax(0, 1fr) 32px;
+  grid-template-columns: 195px minmax(0, 1fr) 36px;
   gap: 8px;
   align-items: center;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.spec-row:last-child {
+  border-bottom: none;
+}
+
+.spec-row input {
+  border-color: transparent;
+  background: transparent;
+  padding: 6px 8px;
+}
+
+.spec-row input:hover {
+  background: var(--bg-subtle);
+}
+
+.spec-row input:focus {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
 }
 
 .spec-label-input {
   font-weight: 600;
+  color: var(--text-secondary);
 }
 
 /* Chips */
@@ -1152,10 +1221,13 @@ select::picker-icon {
 }
 
 .toggle-chip {
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 500;
@@ -1164,7 +1236,7 @@ select::picker-icon {
 }
 
 .toggle-chip:hover {
-  background: var(--bg-hover);
+  background: var(--bg-subtle);
   color: var(--text-primary);
 }
 
@@ -1173,9 +1245,9 @@ select::picker-icon {
 }
 
 .toggle-chip.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   font-weight: 600;
 }
 
@@ -1380,6 +1452,34 @@ select::picker-icon {
   margin-top: 2px;
 }
 
+.price-signal-inline {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.price-signal-inline.signal-good {
+  background: var(--bg-surface);
+  color: var(--success);
+  border: 1px solid color-mix(in srgb, var(--success) 32%, transparent);
+}
+
+.price-signal-inline.signal-fair {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.price-signal-inline.signal-high {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+}
+
 .comp-links-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -1400,10 +1500,14 @@ select::picker-icon {
 }
 
 .comp-link-card:hover {
-  border-color: var(--accent);
+  border-color: var(--text-primary);
   background: var(--bg-surface);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: var(--shadow-sm);
+}
+
+.comp-link-card:hover .comp-link-action {
+  color: var(--signal);
 }
 
 .comp-link-top {
@@ -1756,7 +1860,18 @@ select::picker-icon {
 .photo-thumb-wrap {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #0b101b;
+  background: #141312;
+  overflow: hidden;
+}
+
+.photo-thumb-btn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
 }
 
 .photo-thumb {
@@ -1764,6 +1879,40 @@ select::picker-icon {
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.22s ease;
+}
+
+.photo-thumb-btn:hover .photo-thumb {
+  transform: scale(1.03);
+}
+
+.photo-zoom-hint {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(15, 14, 13, 0.72);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.photo-thumb-btn:hover .photo-zoom-hint,
+.photo-thumb-btn:focus-visible .photo-zoom-hint {
+  opacity: 1;
+}
+
+.lightbox-preview-img {
+  width: 100%;
+  max-height: 64vh;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  background: var(--bg-rail);
+  border: 1px solid var(--border);
 }
 
 .cover-badge {
@@ -2308,7 +2457,7 @@ dialog[open]::backdrop {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 11px 13px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg-subtle);
@@ -2316,19 +2465,28 @@ dialog[open]::backdrop {
   font-size: 13px;
   font-weight: 600;
   text-align: left;
+  color: var(--text-secondary);
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ai-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .ai-tab.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: var(--text-primary);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
 }
 
 .pill-free,
 .pill-api {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
   border-radius: 999px;
   margin-left: auto;
 }
@@ -2339,8 +2497,8 @@ dialog[open]::backdrop {
 }
 
 .pill-api {
-  background: var(--ai-bg);
-  color: var(--ai-text);
+  background: var(--bg-hover);
+  color: var(--text-secondary);
 }
 
 .ai-pane {
@@ -2867,14 +3025,14 @@ dialog[open]::backdrop {
 
 .gap-action-pill:hover:not(:disabled) {
   border-style: solid;
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: var(--signal);
+  background: var(--signal-soft);
+  color: var(--signal);
   transform: translateY(-1px);
 }
 
 .gap-action-pill:hover:not(:disabled) svg {
-  color: var(--accent-text);
+  color: var(--signal);
 }
 
 .live-details-grid {
@@ -3143,22 +3301,31 @@ dialog[open]::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
+  padding: 8px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.quick-prompt-chip svg {
+  color: var(--signal);
+  transition: transform 0.14s ease;
 }
 
 .quick-prompt-chip:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  transform: translateY(-1px);
+  border-color: var(--text-primary);
+  background: var(--bg-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.quick-prompt-chip:hover:not(:disabled) svg {
+  transform: translate(1.5px, -1.5px);
 }
 
 .chat-bubble-row {
@@ -3705,6 +3872,10 @@ dialog[open]::backdrop {
   .editor-tabs {
     overflow-x: auto;
     max-width: 100%;
+    scrollbar-width: none;
+  }
+  .editor-tabs::-webkit-scrollbar {
+    display: none;
   }
   .editor-tab {
     padding: 8px 10px;
@@ -3733,6 +3904,7 @@ dialog[open]::backdrop {
   .span-2 {
     grid-column: span 1;
   }
+  .spec-table-head,
   .spec-row {
     grid-template-columns: 1fr 1fr 32px;
   }

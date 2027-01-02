@@ -62,6 +62,18 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
   const stats = computePriceStats(item.comps);
   const ebayNetEq = item.askingPrice ? ebayEquivalentForNet(item.askingPrice) : 0;
 
+  const priceSignal = (() => {
+    if (!stats || !item.askingPrice || item.askingPrice <= 0) return null;
+    const diffPct = Math.round(((item.askingPrice - stats.median) / stats.median) * 100);
+    if (diffPct <= -5) {
+      return { tone: 'good' as const, text: `${Math.abs(diffPct)}% below median — priced to move on Slack` };
+    }
+    if (diffPct >= 6) {
+      return { tone: 'high' as const, text: `${diffPct}% above market median` };
+    }
+    return { tone: 'fair' as const, text: 'Right around market median' };
+  })();
+
   const handleAddComp = (e: FormEvent) => {
     e.preventDefault();
     const numericPrice = Number(priceInput.replace(/[^0-9.]/g, ''));
@@ -189,6 +201,11 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
                   <strong>{Math.round(((item.msrpPrice - item.askingPrice) / item.msrpPrice) * 100)}% off</strong>{' '}
                   MSRP.
                 </>
+              )}
+              {priceSignal && (
+                <span className={`price-signal-inline signal-${priceSignal.tone}`}>
+                  {priceSignal.text}
+                </span>
               )}
             </span>
           </div>
@@ -326,6 +343,12 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
               const clampedPct = Math.min(100, Math.max(0, rawPct));
               const alignClass =
                 clampedPct < 16 ? ' pin-left' : clampedPct > 84 ? ' pin-right' : '';
+              const pinLabel =
+                rawPct < 0
+                  ? `← You: ${formatCurrency(item.askingPrice)}`
+                  : rawPct > 100
+                    ? `You: ${formatCurrency(item.askingPrice)} →`
+                    : `You: ${formatCurrency(item.askingPrice)}`;
               return (
                 <div className="price-gauge" aria-label="Asking price position relative to market comps">
                   <div className="price-gauge-labels">
@@ -346,7 +369,7 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
                       style={{ left: `${clampedPct}%` }}
                       title={`Your Asking Price: ${formatCurrency(item.askingPrice)}`}
                     >
-                      <span className="price-gauge-pin-tag">You: {formatCurrency(item.askingPrice)}</span>
+                      <span className="price-gauge-pin-tag">{pinLabel}</span>
                     </div>
                   </div>
                 </div>

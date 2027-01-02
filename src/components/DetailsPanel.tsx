@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Bot, Mail, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Bot, Check, Mail, Plus, Trash2 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
 import {
   CATEGORIES,
@@ -20,6 +20,7 @@ interface DetailsPanelProps {
 
 export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: DetailsPanelProps) {
   const [customInclude, setCustomInclude] = useState('');
+  const specContainerRef = useRef<HTMLDivElement>(null);
   const catMeta = CATEGORY_MAP[item.category];
 
   const handleCategoryChange = (nextCategory: TechCategory) => {
@@ -40,6 +41,10 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
   const addSpecRow = () => {
     onChange({
       specs: [...item.specs, { id: createId(), label: '', value: '' }],
+    });
+    requestAnimationFrame(() => {
+      const inputs = specContainerRef.current?.querySelectorAll<HTMLInputElement>('.spec-label-input');
+      inputs?.[inputs.length - 1]?.focus();
     });
   };
 
@@ -219,35 +224,42 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
           </button>
         </div>
 
-        <div className="spec-rows">
-          {item.specs.map((spec) => (
-            <div key={spec.id} className="spec-row">
-              <input
-                type="text"
-                aria-label="Spec name"
-                className="spec-label-input"
-                placeholder="Spec (e.g. RAM)"
-                value={spec.label}
-                onChange={(e) => updateSpec(spec.id, 'label', e.target.value)}
-              />
-              <input
-                type="text"
-                aria-label={spec.label || 'Spec value'}
-                className="spec-val-input"
-                placeholder="Value (e.g. 16GB DDR5)"
-                value={spec.value}
-                onChange={(e) => updateSpec(spec.id, 'value', e.target.value)}
-              />
-              <button
-                type="button"
-                className="icon-btn icon-btn-danger"
-                aria-label={`Remove ${spec.label || 'spec'}`}
-                onClick={() => removeSpecRow(spec.id)}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
+        <div className="spec-table" ref={specContainerRef}>
+          <div className="spec-table-head" aria-hidden="true">
+            <span>Specification</span>
+            <span>Value</span>
+            <span />
+          </div>
+          <div className="spec-rows">
+            {item.specs.map((spec) => (
+              <div key={spec.id} className="spec-row">
+                <input
+                  type="text"
+                  aria-label="Spec name"
+                  className="spec-label-input"
+                  placeholder="Spec (e.g. RAM)"
+                  value={spec.label}
+                  onChange={(e) => updateSpec(spec.id, 'label', e.target.value)}
+                />
+                <input
+                  type="text"
+                  aria-label={spec.label || 'Spec value'}
+                  className="spec-val-input"
+                  placeholder="Value (e.g. 16GB DDR5)"
+                  value={spec.value}
+                  onChange={(e) => updateSpec(spec.id, 'value', e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="icon-btn icon-btn-danger"
+                  aria-label={`Remove ${spec.label || 'spec'}`}
+                  onClick={() => removeSpecRow(spec.id)}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -271,8 +283,8 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
                 aria-pressed={active}
                 onClick={() => toggleInclude(chip)}
               >
-                {active ? '✓ ' : '+ '}
-                {chip}
+                {active ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}
+                <span>{chip}</span>
               </button>
             );
           })}
@@ -331,8 +343,8 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
                 aria-pressed={active}
                 onClick={() => togglePayment(method)}
               >
-                {active ? '✓ ' : ''}
-                {method}
+                {active && <Check size={12} aria-hidden="true" />}
+                <span>{method}</span>
               </button>
             );
           })}

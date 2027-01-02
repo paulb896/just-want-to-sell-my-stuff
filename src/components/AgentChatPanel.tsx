@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -76,6 +76,26 @@ interface PatchRowItem {
   label: string;
   value: string;
   partial: ListingPatch;
+}
+
+function renderChatInline(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const re = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let k = 0;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > last) nodes.push(text.slice(last, match.index));
+    const tok = match[0];
+    if (tok.startsWith('**')) {
+      nodes.push(<strong key={k++}>{tok.slice(2, -2)}</strong>);
+    } else if (tok.startsWith('`')) {
+      nodes.push(<code key={k++}>{tok.slice(1, -1)}</code>);
+    }
+    last = re.lastIndex;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
 }
 
 function summarizePatch(patch: ListingPatch): PatchRowItem[] {
@@ -845,7 +865,9 @@ export function AgentChatPanel({
                         <p>{msg.reasoning}</p>
                       </details>
                     )}
-                    <div className="chat-text">{msg.content}</div>
+                    <div className="chat-text">
+                      {msg.role === 'assistant' ? renderChatInline(msg.content) : msg.content}
+                    </div>
 
                     {msg.fieldOptions && msg.fieldOptions.length > 0 && (
                       <div className="field-options-card">
