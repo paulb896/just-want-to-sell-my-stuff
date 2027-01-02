@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import {
+  Bot,
   ExternalLink,
   Plus,
-  Sparkles,
   Trash2,
   TrendingDown,
   DollarSign,
@@ -113,8 +113,8 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
               ))}
             </div>
             <button type="button" className="btn btn-ai btn-sm" onClick={onOpenAI}>
-              <Sparkles size={14} aria-hidden="true" />
-              AI Price &amp; Spec Helper
+              <Bot size={14} aria-hidden="true" />
+              Research Prices
             </button>
           </div>
         </div>

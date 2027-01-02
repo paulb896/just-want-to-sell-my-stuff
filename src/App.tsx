@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  Bot,
   Camera,
   CheckCircle2,
   Circle,
@@ -19,7 +20,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Sun,
   Trash2,
   TrendingUp,
@@ -864,11 +864,11 @@ export function App() {
                   <button
                     type="button"
                     className="icon-btn"
-                    title="AI Price & Spec Helper"
-                    aria-label="Open AI Price and Spec Helper"
+                    title="Price & Spec Research"
+                    aria-label="Open Price and Spec Research"
                     onClick={() => setAiModalOpen(true)}
                   >
-                    <Sparkles size={15} aria-hidden="true" />
+                    <Bot size={15} aria-hidden="true" />
                   </button>
                   <button
                     type="button"

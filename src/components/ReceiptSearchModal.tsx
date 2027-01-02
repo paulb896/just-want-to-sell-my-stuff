@@ -8,7 +8,6 @@ import {
   Plus,
   Receipt,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import type { ListingItem, SyncConfig } from '../types';
 import {
@@ -306,7 +305,7 @@ export function ReceiptSearchModal({
       {parsedPatch && (
         <div className="ai-result-card">
           <h3>
-            <Sparkles size={14} aria-hidden="true" /> Extracted Variant &amp; Receipt Details
+            <Receipt size={14} aria-hidden="true" /> Extracted Variant &amp; Receipt Details
           </h3>
           <ul className="extracted-detail-list">
             {parsedPatch.title && (

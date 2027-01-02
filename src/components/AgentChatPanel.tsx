@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   AlertCircle,
+  ArrowUpRight,
   Bot,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Cpu,
   Globe,
   HelpCircle,
@@ -16,10 +18,8 @@ import {
   Send,
   Settings2,
   Smartphone,
-  Sparkles,
   Trash2,
   User,
-  Wand2,
   Zap,
 } from 'lucide-react';
 import { createId } from '../data/templates';
@@ -807,11 +807,11 @@ export function AgentChatPanel({
         {messages.length === 0 ? (
           <div className="agent-empty-state">
             <div className="agent-empty-icon" aria-hidden="true">
-              <Sparkles size={22} />
+              <Bot size={20} />
             </div>
-            <h3>Chat with your local AI agent</h3>
+            <h3>Chat with your local agent</h3>
             <p>
-              Describe what you&apos;re selling in plain English—your local agent will ask follow-ups, fill in specs,
+              Describe what you&apos;re selling in plain English—your agent will ask follow-ups, fill in specs,
               suggest Slack pricing, and polish your listing live.
             </p>
             <div className="quick-prompt-grid">
@@ -823,7 +823,7 @@ export function AgentChatPanel({
                   disabled={sending}
                   onClick={() => void handleSend(qp.text)}
                 >
-                  <Wand2 size={13} aria-hidden="true" />
+                  <ArrowUpRight size={13} aria-hidden="true" />
                   {qp.label}
                 </button>
               ))}
@@ -916,7 +916,7 @@ export function AgentChatPanel({
                       <div className="chat-patch-card">
                         <div className="chat-patch-head">
                           <span>
-                            <Sparkles size={13} aria-hidden="true" /> Proposed Listing Updates
+                            <ClipboardList size={13} aria-hidden="true" /> Proposed Listing Updates
                           </span>
                           {msg.patchApplied ? (
                             <span className="patch-applied-pill">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
   Check,
   ClipboardCopy,
   Cpu,
@@ -9,8 +10,7 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
-  Sparkles,
-  Wand2,
+  Search,
 } from 'lucide-react';
 import type { AIResearchResult, ListingItem } from '../types';
 import {
@@ -301,7 +301,7 @@ export function AIResearchModal({
             setError(null);
           }}
         >
-          <Sparkles size={15} aria-hidden="true" />
+          <Search size={15} aria-hidden="true" />
           Direct Gemini API
           <span className="pill-api">Search + Vision</span>
         </button>
@@ -315,7 +315,7 @@ export function AIResearchModal({
             setError(null);
           }}
         >
-          <Wand2 size={15} aria-hidden="true" />
+          <ClipboardCopy size={15} aria-hidden="true" />
           Copy / Paste Bridge
           <span className="pill-api">Manual</span>
         </button>
@@ -455,7 +455,7 @@ export function AIResearchModal({
                   </>
                 ) : (
                   <>
-                    <Sparkles size={15} aria-hidden="true" /> Research Prices &amp; Auto-Fill
+                    <Bot size={15} aria-hidden="true" /> Research Prices &amp; Auto-Fill
                   </>
                 )}
               </button>
@@ -523,7 +523,7 @@ export function AIResearchModal({
                 </>
               ) : (
                 <>
-                  <Sparkles size={15} aria-hidden="true" /> Research Prices &amp; Fill Listing
+                  <Search size={15} aria-hidden="true" /> Research Prices &amp; Fill Listing
                 </>
               )}
             </button>

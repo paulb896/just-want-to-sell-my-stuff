@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Mail, Plus, Trash2, Sparkles } from 'lucide-react';
+import { Bot, Mail, Plus, Trash2 } from 'lucide-react';
 import { CategoryIcon } from './CategoryIcon';
 import {
   CATEGORIES,
@@ -92,8 +92,8 @@ export function DetailsPanel({ item, onChange, onOpenAI, onOpenReceipts }: Detai
               Gmail Receipt
             </button>
             <button type="button" className="btn btn-ai btn-sm" onClick={onOpenAI}>
-              <Sparkles size={14} aria-hidden="true" />
-              AI Auto-Fill
+              <Bot size={14} aria-hidden="true" />
+              Auto-Fill
             </button>
           </div>
         </div>
