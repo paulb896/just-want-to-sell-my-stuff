@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import {
   Bot,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Plus,
   Trash2,
@@ -46,13 +48,16 @@ const COMP_SOURCES = [
 export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanelProps) {
   const [source, setSource] = useState('eBay.ca Sold');
   const [sourceFilter, setSourceFilter] = useState<'all' | CompLinkGroup>('all');
+  const [showAllSources, setShowAllSources] = useState(false);
   const [priceInput, setPriceInput] = useState('');
   const [conditionInput, setConditionInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
 
   const searchLinks = getCompSearchLinks(item);
-  const visibleLinks =
+  const filteredLinks =
     sourceFilter === 'all' ? searchLinks : searchLinks.filter((l) => l.group === sourceFilter);
+  const visibleLinks =
+    sourceFilter === 'all' && !showAllSources ? filteredLinks.slice(0, 6) : filteredLinks;
   const queryPreview = buildSearchQuery(item);
   const stats = computePriceStats(item.comps);
   const ebayNetEq = item.askingPrice ? ebayEquivalentForNet(item.askingPrice) : 0;
@@ -242,6 +247,26 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
             </a>
           ))}
         </div>
+
+        {sourceFilter === 'all' && searchLinks.length > 6 && (
+          <div className="comp-expand-row">
+            <button
+              type="button"
+              className="btn btn-xs btn-ghost"
+              onClick={() => setShowAllSources((v) => !v)}
+            >
+              {showAllSources ? (
+                <>
+                  <ChevronUp size={13} aria-hidden="true" /> Show fewer sources
+                </>
+              ) : (
+                <>
+                  <ChevronDown size={13} aria-hidden="true" /> Show all {searchLinks.length} sources
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Logged Comps & Suggested Price */}
@@ -362,7 +387,7 @@ export function PricingPanel({ item, onChange, onOpenAI, onToast }: PricingPanel
           <input
             type="text"
             aria-label="Comp note"
-            placeholder="Note (e.g. w/ box)"
+            placeholder="Note"
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
           />

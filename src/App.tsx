@@ -615,16 +615,21 @@ export function App() {
             </div>
 
             <div className="status-filter-row" role="group" aria-label="Filter by status">
-              {(['all', 'draft', 'ready', 'posted', 'sold'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  className={`filter-pill${statusFilter === st ? ' active' : ''}`}
-                  onClick={() => setStatusFilter(st)}
-                >
-                  {st === 'all' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)}
-                </button>
-              ))}
+              {(['all', 'draft', 'ready', 'posted', 'sold'] as const).map((st) => {
+                const count =
+                  st === 'all' ? items.length : items.filter((i) => i.status === st).length;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`filter-pill${statusFilter === st ? ' active' : ''}`}
+                    onClick={() => setStatusFilter(st)}
+                  >
+                    <span>{st === 'all' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)}</span>
+                    {count > 0 && <span className="filter-count">{count}</span>}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -768,7 +773,13 @@ export function App() {
                   <div className="readiness-bar" aria-label="Listing readiness checklist">
                     <div className="readiness-meter">
                       <span className="readiness-label">
-                        Readiness <strong>{readiness.doneCount}/{readiness.total}</strong>
+                        {readiness.doneCount === readiness.total ? (
+                          <strong className="readiness-complete">Ready to post</strong>
+                        ) : (
+                          <>
+                            Readiness <strong>{readiness.doneCount}/{readiness.total}</strong>
+                          </>
+                        )}
                       </span>
                       <div className="readiness-track" aria-hidden="true">
                         <div

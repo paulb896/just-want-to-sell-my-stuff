@@ -89,6 +89,18 @@ a {
   color: var(--link-accent);
 }
 
+::selection {
+  background: color-mix(in srgb, var(--link-accent) 20%, transparent);
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--link-accent);
+  outline-offset: 2px;
+}
+
 button,
 input,
 select,
@@ -360,20 +372,30 @@ kbd {
 
 .status-filter-row {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   flex-wrap: wrap;
 }
 
 .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 4px 9px;
+  padding: 3.5px 6.5px;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.filter-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.72;
 }
 
 .filter-pill:hover {
@@ -382,9 +404,13 @@ kbd {
 }
 
 .filter-pill.active {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: transparent;
+}
+
+.filter-pill.active .filter-count {
+  opacity: 0.85;
 }
 
 .inventory-list {
@@ -726,6 +752,11 @@ kbd {
 .readiness-label strong {
   color: var(--text-primary);
   font-family: var(--font-mono);
+}
+
+.readiness-label strong.readiness-complete {
+  color: var(--success);
+  font-family: var(--font-sans);
 }
 
 .readiness-track {
@@ -1478,9 +1509,15 @@ select::picker-icon {
   transform: none;
 }
 
+.comp-expand-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
 .add-comp-form {
   display: grid;
-  grid-template-columns: 145px 104px 1fr 1fr auto;
+  grid-template-columns: 138px 88px 115px minmax(0, 1fr) auto;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -2028,6 +2065,10 @@ dialog.app-dialog {
   box-shadow: var(--shadow-lg);
   width: min(520px, calc(100vw - 28px));
   max-height: min(86vh, 860px);
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
+  transition: opacity 0.16s ease, transform 0.16s ease, overlay 0.16s ease, display 0.16s ease;
+  transition-behavior: allow-discrete;
 }
 
 dialog.app-dialog.app-dialog-wide {
@@ -2037,6 +2078,15 @@ dialog.app-dialog.app-dialog-wide {
 dialog.app-dialog[open] {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog.app-dialog[open] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
 }
 
 dialog:modal {
@@ -2044,10 +2094,24 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(8, 12, 20, 0.62);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
+  transition: background 0.16s ease, backdrop-filter 0.16s ease, overlay 0.16s ease, display 0.16s ease;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background: rgba(8, 10, 14, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    background: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px);
+  }
 }
 
 .dialog-header {
